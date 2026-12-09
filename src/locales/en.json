@@ -1,0 +1,99 @@
+{
+  "app": {
+    "name": "PC Stats",
+    "tagline": "Your computer, in numbers"
+  },
+  "nav": {
+    "overview": "Overview",
+    "apps": "Apps",
+    "games": "Games",
+    "sites": "Websites",
+    "music": "Music",
+    "reports": "Reports",
+    "calendar": "Calendar",
+    "goals": "Goals",
+    "settings": "Settings"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "close": "Close to tray"
+  },
+  "overview": {
+    "title": "Today",
+    "screenTime": "Screen time",
+    "topApp": "Top app",
+    "topGame": "Top game",
+    "topSite": "Top website",
+    "trackOfDay": "Track of the day",
+    "byHour": "Activity by hour",
+    "vsYesterday": "Compared to yesterday",
+    "noData": "No data yet",
+    "topApps": "Top apps",
+    "categories": "By category",
+    "unlocks": "Unlocks",
+    "more": "{{v}} more than yesterday",
+    "less": "{{v}} less than yesterday",
+    "same": "same as yesterday",
+    "yesterday": "Yesterday",
+    "today": "Today",
+    "nowActive": "now",
+    "sessions": "{{n}} sessions",
+    "paused": "Tracking is paused",
+    "resume": "Resume",
+    "empty": "Nothing recorded yet today — use your PC for a bit and stats will show up here.",
+    "browserOnly": "This is a browser preview — data is only available in the app.",
+    "soonGames": "Arrives in stage 4",
+    "soonSites": "Needs the extension (stage 5)",
+    "soonMusic": "Arrives in stage 6"
+  },
+  "pages": {
+    "apps": "Time by app and category",
+    "games": "Games, sessions and records",
+    "sites": "Domains from the browser extension",
+    "music": "Tracks, artists, listening time",
+    "reports": "Day, week, month and year",
+    "calendar": "Activity heatmap and day timeline",
+    "goals": "Limits, notifications and streaks",
+    "settings": "Appearance, tracking and data"
+  },
+  "soon": {
+    "title": "Coming soon",
+    "stage": "This screen arrives in stage {{n}}"
+  },
+  "settings": {
+    "appearance": "Appearance",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeAuto": "Auto",
+    "language": "Language",
+    "reduceTransparency": "Reduce transparency",
+    "reduceTransparencyHint": "Frosted solid panels instead of glass — higher contrast",
+    "tracking": "Tracking",
+    "paused": "Pause tracking",
+    "pausedHint": "Nothing is recorded while paused",
+    "afk": "Idle (AFK) threshold",
+    "afkHint": "No input for longer than this — idle time isn't counted",
+    "titles": "Store window titles",
+    "titlesHint": "Turn off for more privacy",
+    "fullscreen": "Stay active in fullscreen",
+    "fullscreenHint": "Gamepad games, movies, presentations",
+    "extra": "Extra statistics",
+    "extraHint": "Screen unlocks, PC uptime, most active hour",
+    "min": "{{n}} min"
+  },
+  "units": {
+    "h": "h",
+    "m": "min",
+    "s": "s"
+  },
+  "categories": {
+    "work": "Work",
+    "study": "Study",
+    "games": "Games",
+    "social": "Social",
+    "media": "Media",
+    "other": "Other"
+  }
+}

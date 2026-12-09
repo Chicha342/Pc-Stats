@@ -1,0 +1,32 @@
+[package]
+name = "pc-stats"
+version = "0.1.0"
+description = "PC Stats — local, offline usage statistics for Windows"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "pc_stats_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+window-vibrancy = "0.6"
+log = "0.4"
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+chrono = "0.4.45"
+anyhow = "1.0.105"
+windows = { version = "0.61.3", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Win32_System_RemoteDesktop", "Win32_UI_Shell", "Win32_Storage_FileSystem"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

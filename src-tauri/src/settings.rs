@@ -1,0 +1,53 @@
+//! User settings, stored as one JSON document in the `settings` table.
+
+use anyhow::Result;
+use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    /// Idle threshold before time stops counting.
+    pub afk_threshold_secs: u32,
+    pub paused: bool,
+    /// Store window titles (privacy switch).
+    pub track_titles: bool,
+    /// Don't go AFK while a fullscreen app (game, video) is in front.
+    pub keep_active_fullscreen: bool,
+    /// Extra stats: unlock count, uptime, most active hour.
+    pub extra_stats: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { afk_threshold_secs: 180, paused: false, track_titles: true, keep_active_fullscreen: true, extra_stats: true }
+    }
+}
+
+const KEY: &str = "app";
+
+pub fn load(conn: &Connection) -> Result<Settings> {
+    let raw: Option<String> =
+        conn.query_row("SELECT value FROM settings WHERE key = ?1", [KEY], |r| r.get(0)).optional()?;
+    Ok(raw.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+}
+
+pub fn save(conn: &Connection, s: &Settings) -> Result<()> {
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        rusqlite::params![KEY, serde_json::to_string(s)?],
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn roundtrip_and_defaults() {
+        let c = crate::db::open_in_memory().unwrap();
+        assert_eq!(super::load(&c).unwrap(), super::Settings::default());
+        let s = super::Settings { afk_threshold_secs: 300, paused: true, ..Default::default() };
+        super::save(&c, &s).unwrap();
+        assert_eq!(super::load(&c).unwrap(), s);
+    }
+}
