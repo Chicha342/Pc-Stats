@@ -57,7 +57,7 @@ function NowPlayingCard({ np }: { np: NowPlaying }) {
       style={{ background: HERO }}
     >
       {art && isTauri() && (
-        <img src={art} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-45 blur-2xl saturate-150" />
+        <img src={art} alt="" aria-hidden className="glass-backdrop h-full w-full scale-125 object-cover opacity-45 blur-2xl saturate-150" />
       )}
       <div className="relative flex items-center gap-5">
         <Cover id={np.trackId} seed={np.title} hasCover={np.trackId !== null} size={84} radius={16} className="shadow-xl" />
@@ -118,7 +118,7 @@ export default function Music() {
             {/* Track of the period */}
             <GlassPanel className="relative overflow-hidden p-5 xl:col-span-2">
               {top?.hasCover && isTauri() && (
-                <img src={coverUrl(top.id)} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-25 blur-3xl" />
+                <img src={coverUrl(top.id)} alt="" aria-hidden className="glass-backdrop h-full w-full scale-125 object-cover opacity-25 blur-3xl" />
               )}
               <div className="relative">
                 <div className="mb-4 text-[17px] font-semibold tracking-[-0.01em]">{t("music.topTrack")}</div>
@@ -160,7 +160,7 @@ export default function Music() {
                       <div className="truncate text-[15px] font-semibold">{tr.title}</div>
                       <div className="truncate text-[13px] text-[var(--text-2)]">{tr.artist || "—"}</div>
                     </div>
-                    <div className="w-24 text-right text-[13px] text-[var(--text-2)] tabular-nums">{t("music.playsN", { count: tr.plays })}</div>
+                    <div className="shrink-0 text-right text-[13px] whitespace-nowrap text-[var(--text-2)] tabular-nums">{t("music.playsN", { count: tr.plays })}</div>
                     <div className="w-20 text-right text-[14px] font-semibold tabular-nums">{formatDuration(tr.ms)}</div>
                   </motion.li>
                 ))}

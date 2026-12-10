@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Clock3, Layers, Trophy, Timer, CalendarCheck, PieChart, EyeOff, Pencil, Check, Gamepad2 } from "lucide-react";
@@ -27,6 +27,23 @@ function Stat({ icon: Icon, label, value }: { icon: typeof Clock3; label: string
   );
 }
 
+/**
+ * Right-column card: on wide screens it takes the height of its row (set by the chart
+ * on the left) and scrolls inside, instead of stretching the chart.
+ */
+function SidePanel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="relative flex">
+      <div className="flex w-full xl:absolute xl:inset-0">
+        <GlassPanel className="flex min-h-0 w-full flex-col p-5">
+          <div className="mb-3 shrink-0 text-[17px] font-semibold tracking-[-0.01em]">{title}</div>
+          <div className="scroll-area -mr-3 min-h-0 flex-1 pr-2 max-xl:max-h-[420px]">{children}</div>
+        </GlassPanel>
+      </div>
+    </div>
+  );
+}
+
 function EditPanel({ d }: { d: Detail }) {
   const { t } = useTranslation();
   const cats = useCategories();
@@ -38,8 +55,7 @@ function EditPanel({ d }: { d: Detail }) {
     update.mutate({ alias: d.alias, categoryId: d.categoryId, ignored: d.ignored, ...patch });
 
   return (
-    <GlassPanel className="p-5">
-      <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("detail.settings")}</div>
+    <SidePanel title={t("detail.settings")}>
       <label className="mb-1.5 block text-[13px] font-medium text-[var(--text-2)]" htmlFor="alias">
         {t("detail.rename")}
       </label>
@@ -110,7 +126,7 @@ function EditPanel({ d }: { d: Detail }) {
         </div>
         <Toggle label={t("detail.ignore")} checked={d.ignored} onChange={(v) => save({ ignored: v })} />
       </div>
-    </GlassPanel>
+    </SidePanel>
   );
 }
 
@@ -122,8 +138,7 @@ function Sessions({ d }: { d: Detail }) {
   );
   const time = useMemo(() => new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }), [i18n.language]);
   return (
-    <GlassPanel className="p-5">
-      <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("detail.recent")}</div>
+    <SidePanel title={t("detail.recent")}>
       {d.recent.length === 0 && <p className="text-[14px] text-[var(--text-2)]">{t("apps.nothing")}</p>}
       <ul className="flex flex-col divide-y divide-[var(--hairline)]">
         {d.recent.map((s) => (
@@ -138,7 +153,7 @@ function Sessions({ d }: { d: Detail }) {
           </li>
         ))}
       </ul>
-    </GlassPanel>
+    </SidePanel>
   );
 }
 
