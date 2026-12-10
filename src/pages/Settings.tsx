@@ -1,11 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { Palette, Activity, FlaskConical, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Palette, Activity, FlaskConical, RefreshCw, Puzzle, Copy, Check, FolderOpen, Eye, EyeOff } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { Segmented } from "../components/Segmented";
 import { Toggle } from "../components/Toggle";
 import { useUi, type Lang, type ThemeMode } from "../store/ui";
-import { useRegenerateDemo, useSettings, useUpdateSettings } from "../hooks/useData";
+import { useExtensionStatus, useRegenerateDemo, useRegenerateToken, useSettings, useUpdateSettings } from "../hooks/useData";
+import { api } from "../lib/api";
 import type { Settings as S } from "../lib/api";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -88,6 +90,90 @@ function DataSection() {
   );
 }
 
+const btn =
+  "inline-flex h-9 items-center gap-2 rounded-full bg-[var(--control-bg)] px-4 text-[14px] font-medium ring-1 ring-[var(--hairline)] transition-colors hover:bg-[var(--glass-bg-strong)] disabled:opacity-50";
+
+function ExtensionSection() {
+  const { t, i18n } = useTranslation();
+  const { data } = useExtensionStatus();
+  const regen = useRegenerateToken();
+  const [copied, setCopied] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (location.hash === "#extension") document.getElementById("extension")?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+  if (!data) return null;
+
+  const online = data.lastSeen > 0 && now - data.lastSeen < 2 * 60_000;
+  const state = data.error ? "error" : online ? "online" : data.lastSeen > 0 || data.hasData ? "idle" : "never";
+  const dot = { online: "#34c759", idle: "#ff9f0a", never: "#8a93a6", error: "#ff453a" }[state];
+  const ago = data.lastSeen
+    ? new Intl.RelativeTimeFormat(i18n.language, { numeric: "auto" }).format(-Math.max(0, Math.round((now - data.lastSeen) / 60_000)), "minute")
+    : "";
+  const copy = async () => {
+    await navigator.clipboard.writeText(data.token);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <GlassPanel className="mt-4 max-w-3xl scroll-mt-4 p-5" id="extension">
+      <div className="mb-2 flex items-center gap-2 text-[17px] font-semibold">
+        <Puzzle size={18} className="text-[var(--accent)]" /> {t("ext.title")}
+      </div>
+      <div className="flex items-center gap-2.5 rounded-[14px] bg-[var(--control-bg)] px-4 py-3 text-[14px] font-medium">
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dot, boxShadow: state === "online" ? `0 0 0 4px ${dot}33` : undefined }} />
+        <span>
+          {state === "error" && t("ext.error", { e: data.error })}
+          {state === "online" && t("ext.online", { browser: data.browser })}
+          {state === "idle" && (data.lastSeen ? t("ext.idle", { ago }) : t("ext.idleNoSession"))}
+          {state === "never" && t("ext.never")}
+        </span>
+      </div>
+
+      <Row label={t("ext.token")} hint={t("ext.tokenHint")}>
+        <div className="flex items-center gap-2">
+          <code className="w-52 truncate rounded-[10px] bg-[var(--control-bg)] px-3 py-2 font-mono text-[12.5px] ring-1 ring-[var(--hairline)]">
+            {shown ? data.token : "•".repeat(24)}
+          </code>
+          <button className={btn + " w-9 justify-center px-0"} onClick={() => setShown(!shown)} aria-label={shown ? t("ext.hide") : t("ext.show")}>
+            {shown ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+          <button className={btn} onClick={copy}>
+            {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? t("ext.copied") : t("ext.copy")}
+          </button>
+        </div>
+      </Row>
+      <Row label={t("ext.newToken")} hint={t("ext.newTokenHint")}>
+        <button className={btn} onClick={() => regen.mutate()} disabled={regen.isPending}>
+          <RefreshCw size={14} /> {t("ext.newTokenBtn")}
+        </button>
+      </Row>
+
+      <div className="border-t border-[var(--hairline)] pt-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="text-[15px] font-medium">{t("ext.install")}</div>
+          <button className={btn} onClick={() => void api.openExtensionFolder()}>
+            <FolderOpen size={15} /> {t("ext.openFolder")}
+          </button>
+        </div>
+        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13.5px] text-[var(--text-2)]">
+          <li>{t("ext.step1")}</li>
+          <li>{t("ext.step2")}</li>
+          <li>{t("ext.step3")}</li>
+        </ol>
+        <p className="mt-3 text-[13px] text-[var(--text-2)]">{t("ext.firefox")}</p>
+        <p className="mt-2 text-[12px] text-[var(--text-3)]">{t("ext.privacy", { port: data.port })}</p>
+      </div>
+    </GlassPanel>
+  );
+}
+
 export default function Settings() {
   const { t } = useTranslation();
   const ui = useUi();
@@ -127,6 +213,7 @@ export default function Settings() {
         </Row>
       </GlassPanel>
       <TrackingSection />
+      <ExtensionSection />
       <DataSection />
     </>
   );

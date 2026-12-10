@@ -126,6 +126,8 @@ pub async fn update_settings(app: AppHandle, state: State<'_, AppState>, setting
 pub fn apply_settings(app: &AppHandle, state: &AppState, settings: Settings) -> CmdResult<Settings> {
     let mut s = settings;
     s.afk_threshold_secs = s.afk_threshold_secs.clamp(30, 3600);
+    // The token only changes through regenerate_extension_token.
+    s.extension_token = state.shared.settings.read().unwrap().extension_token.clone();
     if s.demo_mode {
         state.ensure_demo(false).map_err(err)?;
     }
@@ -154,4 +156,65 @@ pub fn set_game(app: AppHandle, state: State<'_, AppState>, id: i64, is_game: bo
     state.read(|c, _| crate::db::store::set_game_by_user(c, id, is_game))?;
     let _ = app.emit("data-changed", ());
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_sites(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate::db::sites::SitesSummary> {
+    state.read(|c, _| crate::db::sites::summary(c, &Local, &range))
+}
+
+#[tauri::command]
+pub fn set_site_ignored(app: AppHandle, state: State<'_, AppState>, id: i64, ignored: bool) -> CmdResult<()> {
+    state.read(|c, _| crate::db::sites::set_ignored(c, id, ignored))?;
+    let _ = app.emit("data-changed", ());
+    Ok(())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionStatus {
+    pub token: String,
+    pub port: u16,
+    /// Last request from the extension (0 = never since app start).
+    pub last_seen: i64,
+    pub browser: String,
+    pub error: Option<String>,
+    /// Any site data ever recorded in the real database.
+    pub has_data: bool,
+}
+
+#[tauri::command]
+pub fn get_extension_status(state: State<'_, AppState>) -> CmdResult<ExtensionStatus> {
+    let ext = state.shared.ext.lock().unwrap().clone();
+    let has_data = crate::db::sites::has_any(&state.real.lock().unwrap()).map_err(err)?;
+    Ok(ExtensionStatus {
+        token: state.shared.settings.read().unwrap().extension_token.clone(),
+        port: crate::bridge::PORT,
+        last_seen: ext.last_seen,
+        browser: ext.browser,
+        error: ext.error,
+        has_data,
+    })
+}
+
+/// New token: the extension must be given the new one (old one stops working).
+#[tauri::command]
+pub fn regenerate_extension_token(state: State<'_, AppState>) -> CmdResult<String> {
+    let mut s = state.shared.settings.read().unwrap().clone();
+    s.extension_token = crate::bridge::new_token();
+    settings::save(&state.real.lock().unwrap(), &s).map_err(err)?;
+    *state.shared.settings.write().unwrap() = s.clone();
+    Ok(s.extension_token)
+}
+
+/// Open the bundled extension folder in Explorer (to "Load unpacked" it).
+#[tauri::command]
+pub fn open_extension_folder(app: AppHandle) -> CmdResult<String> {
+    use tauri::Manager;
+    let dir = app.path().resource_dir().map_err(err)?.join("extension");
+    let dir = if dir.exists() { dir } else { PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../extension")) };
+    let dir = dir.canonicalize().map_err(err)?;
+    let shown = dir.to_string_lossy().trim_start_matches(r"\?\").to_string();
+    std::process::Command::new("explorer").arg(&shown).spawn().map_err(err)?;
+    Ok(shown)
 }

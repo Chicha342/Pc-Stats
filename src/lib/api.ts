@@ -20,6 +20,7 @@ export interface CategoryUsage {
 
 export interface Overview {
   topGame: AppUsage | null;
+  topSite: { name: string; ms: number } | null;
   day: string;
   totalMs: number;
   yesterdayMs: number;
@@ -117,6 +118,7 @@ export interface Settings {
   keepActiveFullscreen: boolean;
   extraStats: boolean;
   demoMode: boolean;
+  extensionToken: string;
 }
 
 export interface GameRow {
@@ -149,7 +151,41 @@ export interface GamesSummary {
   liveGameId: number | null;
 }
 
+export interface SiteRow {
+  id: number;
+  domain: string;
+  name: string;
+  category: string | null;
+  color: string | null;
+  ms: number;
+  visits: number;
+  daysActive: number;
+}
+
+export interface SitesSummary {
+  totalMs: number;
+  visits: number;
+  sites: SiteRow[];
+  daily: DayPoint[];
+  categories: [string, number][];
+  hours: number[];
+}
+
+export interface ExtensionStatus {
+  token: string;
+  port: number;
+  lastSeen: number;
+  browser: string;
+  error: string | null;
+  hasData: boolean;
+}
+
 export const api = {
+  sites: (range: DayRange) => invoke<SitesSummary>("get_sites", { range }),
+  setSiteIgnored: (id: number, ignored: boolean) => invoke<void>("set_site_ignored", { id, ignored }),
+  extensionStatus: () => invoke<ExtensionStatus>("get_extension_status"),
+  regenerateToken: () => invoke<string>("regenerate_extension_token"),
+  openExtensionFolder: () => invoke<string>("open_extension_folder"),
   games: (range: DayRange) => invoke<GamesSummary>("get_games", { range }),
   setGame: (id: number, isGame: boolean) => invoke<void>("set_game", { id, isGame }),
   overview: () => invoke<Overview>("get_overview"),

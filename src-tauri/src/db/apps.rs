@@ -18,7 +18,7 @@ pub struct DayRange {
 }
 
 impl DayRange {
-    fn dates(&self) -> Result<(NaiveDate, NaiveDate)> {
+    pub fn dates(&self) -> Result<(NaiveDate, NaiveDate)> {
         let f = NaiveDate::parse_from_str(&self.from, "%Y-%m-%d")?;
         let t = NaiveDate::parse_from_str(&self.to, "%Y-%m-%d")?;
         anyhow::ensure!(f <= t, "invalid range");

@@ -220,9 +220,66 @@ pub fn generate<Tz: TimeZone>(conn: &mut Connection, tz: &Tz, now_ms: i64, days:
             day = day.succ_opt().unwrap();
         }
     }
+    demo_sites(&tx, tz, &mut rng, app_ids[BROWSER])?;
     tx.commit()?;
     store::rebuild_aggregates(conn, tz)?;
+    super::sites::rebuild_aggregates(conn, tz)?;
     Ok(Summary { days: days as usize, sessions })
+}
+
+/// Index of the browser in APPS (its sessions are split into websites).
+const BROWSER: usize = 16;
+
+/// (domain, category, weight) — which sites the demo browser visits.
+const SITES: &[(&str, &str, f64)] = &[
+    ("youtube.com", "media", 12.0),
+    ("github.com", "work", 7.0),
+    ("stackoverflow.com", "work", 3.0),
+    ("docs.google.com", "work", 3.0),
+    ("claude.ai", "work", 4.0),
+    ("habr.com", "work", 2.0),
+    ("ru.wikipedia.org", "study", 3.0),
+    ("stepik.org", "study", 1.5),
+    ("leetcode.com", "study", 1.5),
+    ("vk.com", "social", 5.0),
+    ("reddit.com", "social", 4.0),
+    ("x.com", "social", 2.0),
+    ("web.telegram.org", "social", 1.5),
+    ("twitch.tv", "media", 4.0),
+    ("kinopoisk.ru", "media", 2.0),
+    ("music.yandex.ru", "media", 1.5),
+    ("store.steampowered.com", "games", 2.0),
+    ("ozon.ru", "other", 2.0),
+    ("mail.google.com", "work", 2.5),
+    ("translate.google.com", "other", 1.5),
+];
+
+/// Split every demo browser session into 1–12 minute visits to demo sites.
+fn demo_sites<Tz: TimeZone>(tx: &rusqlite::Transaction, _tz: &Tz, rng: &mut Rng, browser_id: i64) -> Result<()> {
+    let mut site_ids = Vec::with_capacity(SITES.len());
+    for (d, cat, _) in SITES {
+        tx.execute(
+            "INSERT INTO sites (domain, category_id, first_seen, last_seen) VALUES (?1, (SELECT id FROM categories WHERE key = ?2), 0, 0)",
+            params![d, cat],
+        )?;
+        site_ids.push(tx.last_insert_rowid());
+    }
+    let weights: Vec<f64> = SITES.iter().map(|s| s.2).collect();
+    let sessions: Vec<(i64, i64)> = {
+        let mut st = tx.prepare("SELECT start_ms, end_ms FROM sessions WHERE app_id = ?1")?;
+        let rows = st.query_map([browser_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let mut ins = tx.prepare("INSERT INTO site_sessions (site_id, start_ms, end_ms, browser) VALUES (?1, ?2, ?3, 'Chrome')")?;
+    for (s, e) in sessions {
+        let mut t = s;
+        while e - t >= 5_000 {
+            let len = (rng.range(60, 720) * 1000).min(e - t);
+            ins.execute(params![site_ids[rng.weighted(&weights)], t, t + len])?;
+            t += len;
+        }
+    }
+    Ok(())
 }
 
 /// Fixed seed so the demo looks the same every time it is generated.
@@ -251,6 +308,13 @@ mod tests {
         // hourly and per-app aggregates agree
         let hours: i64 = c.query_row("SELECT SUM(ms) FROM daily_hour", [], |r| r.get(0)).unwrap();
         assert_eq!(hours, total);
+        // Site time equals browser time.
+        assert_eq!(APPS[BROWSER].exe, "chrome.exe");
+        let browser_ms: i64 = c
+            .query_row("SELECT SUM(d.ms) FROM daily_app d JOIN apps a ON a.id = d.app_id WHERE a.exe_name = 'chrome.exe'", [], |r| r.get(0))
+            .unwrap();
+        let site_ms: i64 = c.query_row("SELECT SUM(ms) FROM daily_site", [], |r| r.get(0)).unwrap();
+        assert!(site_ms > 0 && site_ms <= browser_ms, "sites {site_ms} vs browser {browser_ms}");
     }
 
     #[test]

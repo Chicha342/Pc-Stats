@@ -28,6 +28,16 @@ pub struct Shared {
     /// Set when app rows change (ignored / renamed) so the tracker reloads its cache.
     pub apps_dirty: AtomicBool,
     pub stop: AtomicBool,
+    /// Browser extension connection state (updated by the bridge thread).
+    pub ext: Mutex<ExtStatus>,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct ExtStatus {
+    pub last_seen: i64,
+    pub browser: String,
+    /// Set when the local port could not be opened.
+    pub error: Option<String>,
 }
 
 impl Shared {
@@ -37,6 +47,7 @@ impl Shared {
             live: Mutex::new(None),
             apps_dirty: AtomicBool::new(false),
             stop: AtomicBool::new(false),
+            ext: Mutex::new(ExtStatus::default()),
         }
     }
 }

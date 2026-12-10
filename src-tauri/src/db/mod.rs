@@ -4,6 +4,7 @@ pub mod apps;
 pub mod demo;
 pub mod games;
 pub mod queries;
+pub mod sites;
 pub mod store;
 
 use anyhow::{Context, Result};
@@ -15,6 +16,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_init.sql"),
     include_str!("migrations/0002_icons.sql"),
     include_str!("migrations/0003_fix_names.sql"),
+    include_str!("migrations/0004_sites.sql"),
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

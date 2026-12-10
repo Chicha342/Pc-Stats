@@ -46,7 +46,8 @@
     "soonGames": "Arrives in stage 4",
     "soonSites": "Needs the extension (stage 5)",
     "soonMusic": "Arrives in stage 6",
-    "noGames": "No games today"
+    "noGames": "No games today",
+    "noSites": "No browser data"
   },
   "pages": {
     "apps": "Time by app and category",
@@ -168,5 +169,47 @@
       "manual": "Marked manually",
       "demo": "Demo"
     }
+  },
+  "sites": {
+    "total": "Time on websites",
+    "visits": "Visits",
+    "visitsHint": "A break over a minute starts a new visit",
+    "count": "Websites",
+    "top": "Top website",
+    "byDay": "Website time by day",
+    "byHour": "By hour",
+    "all": "All websites",
+    "search": "Search websites",
+    "visitsN": "{{n}} visits",
+    "ignore": "Stop counting this site",
+    "emptyTitle": "No websites yet",
+    "emptyHint": "To count time on websites, install the PC Stats Connector extension in your browser. It sends only domains, and only to this PC.",
+    "emptyPeriod": "No website data for this period.",
+    "connect": "Connect a browser",
+    "privacy": "Only domains are stored (no page addresses or titles). Incognito is never recorded."
+  },
+  "ext": {
+    "title": "Browser extension",
+    "online": "Connected · {{browser}}",
+    "idle": "Last data {{ago}}",
+    "idleNoSession": "The extension hasn't reported since the app started",
+    "never": "Extension not connected yet",
+    "error": "Local port is busy: {{e}}",
+    "token": "Connection token",
+    "tokenHint": "Paste it into the extension settings",
+    "show": "Show token",
+    "hide": "Hide token",
+    "copy": "Copy",
+    "copied": "Copied",
+    "newToken": "New token",
+    "newTokenHint": "The old token stops working — paste the new one into the extension",
+    "newTokenBtn": "Generate",
+    "install": "How to install",
+    "openFolder": "Open extension folder",
+    "step1": "Chrome / Edge: open chrome://extensions (edge://extensions) and turn on Developer mode.",
+    "step2": "Click “Load unpacked” and choose the extension folder.",
+    "step3": "Click the PC Stats icon in the browser, paste the token and press “Save and check”.",
+    "firefox": "Firefox: about:debugging → This Firefox → Load Temporary Add-on → manifest.json. A temporary add-on lasts until the browser restarts.",
+    "privacy": "The extension sends only the active tab's domain and time to 127.0.0.1:{{port}}. Nothing goes to the internet."
   }
 }

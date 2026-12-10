@@ -4,6 +4,7 @@
 //! webview (frees WebView2 memory) while the Rust core keeps tracking;
 //! the tray / a second launch re-creates it.
 
+mod bridge;
 mod commands;
 pub mod core;
 pub mod db;
@@ -57,12 +58,21 @@ pub fn run() {
             commands::regenerate_demo,
             commands::get_games,
             commands::set_game,
+            commands::get_sites,
+            commands::set_site_ignored,
+            commands::get_extension_status,
+            commands::regenerate_extension_token,
+            commands::open_extension_folder,
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             let db_path = dir.join("pcstats.sqlite");
             let conn = db::open(&db_path)?;
-            let s = settings::load(&conn)?;
+            let mut s = settings::load(&conn)?;
+            if s.extension_token.is_empty() {
+                s.extension_token = bridge::new_token();
+                settings::save(&conn, &s)?;
+            }
             let shared = Arc::new(tracker::Shared::new(s.clone()));
             let state = AppState {
                 real: Mutex::new(conn),
@@ -77,7 +87,13 @@ pub fn run() {
             }
             app.manage(state);
 
-            let handle = tracker::spawn(db_path, shared)?;
+            let handle = tracker::spawn(db_path.clone(), shared.clone())?;
+            let app_handle = app.handle().clone();
+            // A busy port is not fatal: the app works, Settings shows the error.
+            let _ = bridge::spawn(db_path, shared, move || {
+                use tauri::Emitter;
+                let _ = app_handle.emit("data-changed", ());
+            });
             app.manage(Mutex::new(Some(handle)));
 
             tray::create(app.handle(), s.paused)?;

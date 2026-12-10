@@ -91,3 +91,30 @@ export function useSetGame(id: number) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (v: boolean) => api.setGame(id, v), onSuccess: () => qc.invalidateQueries() });
 }
+
+export function useSites(range: DayRange) {
+  return useQuery({
+    queryKey: ["sites", range],
+    queryFn: () => api.sites(range),
+    enabled,
+    refetchInterval: LIVE,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSetSiteIgnored() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ignored }: { id: number; ignored: boolean }) => api.setSiteIgnored(id, ignored),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useExtensionStatus() {
+  return useQuery({ queryKey: ["extension"], queryFn: api.extensionStatus, enabled, refetchInterval: LIVE });
+}
+
+export function useRegenerateToken() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.regenerateToken, onSuccess: () => qc.invalidateQueries({ queryKey: ["extension"] }) });
+}

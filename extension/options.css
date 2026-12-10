@@ -1,0 +1,76 @@
+:root {
+  --bg: #eef0f6;
+  --card: rgba(255, 255, 255, 0.78);
+  --text: #11131a;
+  --text-2: #4a5163;
+  --line: rgba(17, 19, 26, 0.1);
+  --input: rgba(17, 19, 26, 0.05);
+  --accent: #5b6cff;
+  font-family: "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101219;
+    --card: rgba(30, 33, 44, 0.85);
+    --text: #f2f4fa;
+    --text-2: #a9b0c2;
+    --line: rgba(255, 255, 255, 0.1);
+    --input: rgba(255, 255, 255, 0.06);
+    --accent: #8090ff;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-width: 340px;
+  background: radial-gradient(120% 80% at 0% 0%, rgba(91, 108, 255, 0.22), transparent 60%),
+    radial-gradient(100% 80% at 100% 100%, rgba(255, 77, 148, 0.16), transparent 60%), var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+.card {
+  margin: 12px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(20px) saturate(1.6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+header { display: flex; gap: 12px; align-items: center; }
+header img { border-radius: 10px; }
+h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+.sub, .hint, footer { color: var(--text-2); margin: 0; font-size: 12.5px; line-height: 1.45; }
+footer { border-top: 1px solid var(--line); padding-top: 10px; }
+label { font-weight: 600; font-size: 13px; margin-top: 4px; }
+.row { display: flex; gap: 8px; }
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--input);
+  color: var(--text);
+  font: 13px ui-monospace, Consolas, monospace;
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { font: inherit; border-radius: 12px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--line); }
+.primary { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+.ghost { background: var(--input); color: var(--text); }
+.hidden { display: none; }
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--input);
+  font-weight: 500;
+}
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #8a93a6; flex: none; }
+.status.ok .dot { background: #34c759; box-shadow: 0 0 0 4px rgba(52, 199, 89, 0.18); }
+.status.warn .dot { background: #ff9f0a; }
+.status.bad .dot { background: #ff453a; }

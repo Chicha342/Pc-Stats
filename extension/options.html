@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>PC Stats</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header>
+        <img src="icons/icon-128.png" alt="" width="36" height="36" />
+        <div>
+          <h1>PC Stats</h1>
+          <p class="sub" data-i18n="sub"></p>
+        </div>
+      </header>
+
+      <div class="status" id="status"><span class="dot"></span><span id="statusText"></span></div>
+
+      <button class="primary hidden" id="grant" data-i18n="grant"></button>
+
+      <label for="token" data-i18n="tokenLabel"></label>
+      <div class="row">
+        <input id="token" type="password" autocomplete="off" spellcheck="false" />
+        <button id="show" class="ghost" data-i18n="show"></button>
+      </div>
+      <button class="primary" id="save" data-i18n="save"></button>
+      <p class="hint" data-i18n="where"></p>
+
+      <footer data-i18n="privacy"></footer>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

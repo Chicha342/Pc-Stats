@@ -184,7 +184,13 @@ export default function Overview() {
           hint={data?.topGame ? formatDuration(data.topGame.ms) : t("overview.noGames")}
           gradient={G.game}
         />
-        <StatCard icon={Globe} label={t("overview.topSite")} value="—" hint={t("overview.soonSites")} gradient={G.site} />
+        <StatCard
+          icon={Globe}
+          label={t("overview.topSite")}
+          value={data?.topSite?.name ?? "—"}
+          hint={data?.topSite ? formatDuration(data.topSite.ms) : t("overview.noSites")}
+          gradient={G.site}
+        />
         <StatCard icon={Music2} label={t("overview.trackOfDay")} value="—" hint={t("overview.soonMusic")} gradient={G.track} />
       </div>
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">

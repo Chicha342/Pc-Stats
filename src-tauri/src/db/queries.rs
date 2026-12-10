@@ -34,6 +34,7 @@ pub struct AppUsage {
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
     pub top_game: Option<AppUsage>,
+    pub top_site: Option<TopSite>,
     pub day: String,
     pub total_ms: i64,
     pub yesterday_ms: i64,
@@ -43,6 +44,13 @@ pub struct Overview {
     pub categories: Vec<CategoryUsage>,
     pub unlocks: i64,
     pub live_app_id: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TopSite {
+    pub name: String,
+    pub ms: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -156,8 +164,10 @@ pub fn overview<Tz: TimeZone>(conn: &Connection, tz: &Tz, now: i64, live: Option
     )?;
 
     let top_game = top.iter().find(|a| a.is_game).cloned();
+    let top_site = super::sites::top_site(conn, &tk)?.map(|(name, ms)| TopSite { name, ms });
     Ok(Overview {
         top_game,
+        top_site,
         day: tk,
         total_ms: by_hour.iter().sum(),
         yesterday_ms: yesterday_by_hour.iter().sum(),
