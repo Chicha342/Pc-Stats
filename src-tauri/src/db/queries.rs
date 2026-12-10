@@ -44,6 +44,8 @@ pub struct Overview {
     pub top_apps: Vec<AppUsage>,
     pub categories: Vec<CategoryUsage>,
     pub unlocks: i64,
+    /// Time away from the keyboard today.
+    pub afk_ms: i64,
     pub live_app_id: Option<i64>,
 }
 
@@ -179,6 +181,7 @@ pub fn overview<Tz: TimeZone>(conn: &Connection, tz: &Tz, now: i64, live: Option
         top_apps: top.into_iter().take(10).collect(),
         categories,
         unlocks,
+        afk_ms: super::background::afk_ms(conn, day_start, day_end)?,
         live_app_id: live.map(|l| l.app_id),
     })
 }

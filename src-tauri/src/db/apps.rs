@@ -85,6 +85,9 @@ pub struct AppDetail {
     pub color: Option<String>,
     pub is_game: bool,
     pub ignored: bool,
+    pub track_background: bool,
+    /// Time the process was running in the range (only for background-tracked apps).
+    pub background_ms: i64,
     pub has_icon: bool,
     pub first_seen: i64,
     pub ms: i64,
@@ -261,7 +264,7 @@ pub fn detail<Tz: TimeZone>(
     let meta = conn
         .query_row(
             "SELECT a.id, COALESCE(a.alias, a.display_name), a.display_name, a.alias, a.exe_name, a.exe_path,
-                    a.category_id, c.key, c.color, a.is_game IN (1, 2), a.ignored, a.icon IS NOT NULL, a.first_seen
+                    a.category_id, c.key, c.color, a.is_game IN (1, 2), a.ignored, a.icon IS NOT NULL, a.first_seen, a.track_background
              FROM apps a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?1",
             [id],
             |r| {
@@ -277,6 +280,8 @@ pub fn detail<Tz: TimeZone>(
                     color: r.get(8)?,
                     is_game: r.get::<_, i64>(9)? != 0,
                     ignored: r.get::<_, i64>(10)? != 0,
+                    track_background: r.get::<_, i64>(13)? != 0,
+                    background_ms: 0,
                     has_icon: r.get(11)?,
                     first_seen: r.get(12)?,
                     ms: 0,
@@ -354,6 +359,7 @@ pub fn detail<Tz: TimeZone>(
     if let Some(l) = live {
         total += live_buckets(tz, &l, from, to).iter().map(|b| b.ms).sum::<i64>();
     }
+    d.background_ms = super::background::bg_for_app(conn, tz, id, from_ms, to_ms)?.0;
     d.share = if total > 0 { (d.ms as f64 / total as f64).min(1.0) } else { 0.0 };
     d.daily = fill_days(from, to, daily_map);
 

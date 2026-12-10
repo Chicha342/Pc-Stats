@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
-import { Monitor, AppWindow, Gamepad2, Globe, Music2, Clock3, LayoutGrid, Unlock, Target, Pause, Play, TrendingUp, TrendingDown } from "lucide-react";
+import { Monitor, AppWindow, Gamepad2, Globe, Music2, Clock3, LayoutGrid, Unlock, Coffee, Target, Pause, Play, TrendingUp, TrendingDown } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { StatCard } from "../components/StatCard";
 import { GlassPanel } from "../components/GlassPanel";
@@ -196,9 +196,16 @@ export default function Overview() {
         title={t("overview.title")}
         subtitle={date.charAt(0).toUpperCase() + date.slice(1)}
         right={
-          data && settings.data?.extraStats ? (
-            <div className="flex items-center gap-2 text-[14px] text-[var(--text-2)]">
-              <Unlock size={15} /> {t("overview.unlocks")}: <b className="text-[var(--text-1)] tabular-nums">{data.unlocks}</b>
+          data ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-[var(--text-2)]">
+              <span className="flex items-center gap-2" title={t("overview.afkHint")}>
+                <Coffee size={15} /> {t("overview.afk")}: <b className="text-[var(--text-1)] tabular-nums">{formatDuration(data.afkMs)}</b>
+              </span>
+              {settings.data?.extraStats && (
+                <span className="flex items-center gap-2">
+                  <Unlock size={15} /> {t("overview.unlocks")}: <b className="text-[var(--text-1)] tabular-nums">{data.unlocks}</b>
+                </span>
+              )}
             </div>
           ) : undefined
         }

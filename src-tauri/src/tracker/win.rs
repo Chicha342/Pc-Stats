@@ -195,3 +195,33 @@ pub fn exe_stem_name(path: &str) -> String {
         None => stem.to_string(),
     }
 }
+
+/// Full paths (lower-case) of running processes whose file name is in `names`
+/// (lower-case, e.g. "spotify.exe"). Only matching processes are opened, so a call
+/// costs one process snapshot plus a few OpenProcess calls.
+pub fn running_paths(names: &std::collections::HashSet<String>) -> std::collections::HashSet<String> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    let mut out = std::collections::HashSet::new();
+    if names.is_empty() {
+        return out;
+    }
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return out };
+        let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+            let name = String::from_utf16_lossy(&e.szExeFile[..len]).to_lowercase();
+            if names.contains(&name) {
+                if let Some(path) = process_path(e.th32ProcessID) {
+                    out.insert(path.to_lowercase());
+                }
+            }
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+    }
+    out
+}

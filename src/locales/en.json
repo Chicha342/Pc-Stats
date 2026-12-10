@@ -48,7 +48,9 @@
     "soonMusic": "Arrives in stage 6",
     "noGames": "No games today",
     "noSites": "No browser data",
-    "noMusic": "No music today"
+    "noMusic": "No music today",
+    "afk": "Away",
+    "afkHint": "Time without input longer than the AFK threshold while the screen was unlocked"
   },
   "pages": {
     "apps": "Time by app and category",
@@ -104,7 +106,10 @@
     "autostart": "Start with Windows",
     "autostartHint": "Starts minimized to the tray so time is counted from sign-in",
     "autostartDev": "This is a development build — it is what will start when you sign in to Windows",
-    "autostartOther": "Another copy of PC Stats is registered; turn this on again to start this one"
+    "autostartOther": "Another copy of PC Stats is registered; turn this on again to start this one",
+    "afkCustom": "Custom",
+    "afkMinutes": "minutes",
+    "afkCustomLabel": "Custom AFK threshold in minutes"
   },
   "units": {
     "h": "h",
@@ -155,7 +160,10 @@
     "share": "Share of time",
     "byHour": "Time of day",
     "isGame": "This is a game",
-    "isGameHint": "Count it on the Games screen. Your choice overrides auto-detection"
+    "isGameHint": "Count it on the Games screen. Your choice overrides auto-detection",
+    "background": "Track in background",
+    "backgroundHint": "Count time while the app is running, even when its window is not in front (e.g. music in the tray). Not part of screen time",
+    "backgroundTime": "In background"
   },
   "games": {
     "favourite": "Favourite game",
@@ -291,7 +299,12 @@
     "music": "Music",
     "locks": "Locks",
     "streak_one": "{{count}}-day streak",
-    "streak_other": "{{count}}-day streak"
+    "streak_other": "{{count}}-day streak",
+    "background": "Background",
+    "afk": "AFK",
+    "afkTotal": "AFK {{time}}",
+    "zoomActive": "Active hours",
+    "zoomDay": "Whole day"
   },
   "wrapped": {
     "intro": "Your year at the computer, in numbers. Use the arrow keys or click the edges.",

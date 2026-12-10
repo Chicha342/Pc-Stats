@@ -92,6 +92,11 @@ export function useSetGame(id: number) {
   return useMutation({ mutationFn: (v: boolean) => api.setGame(id, v), onSuccess: () => qc.invalidateQueries() });
 }
 
+export function useSetAppBackground(id: number) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (v: boolean) => api.setAppBackground(id, v), onSuccess: () => qc.invalidateQueries() });
+}
+
 export function useSites(range: DayRange) {
   return useQuery({
     queryKey: ["sites", range],

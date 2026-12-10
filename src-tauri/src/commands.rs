@@ -167,6 +167,17 @@ pub fn get_games(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate
     state.read(|c, live| crate::db::games::summary(c, &Local, &range, live))
 }
 
+/// Count an app's time whenever its process runs (e.g. a music player in the tray).
+#[tauri::command]
+pub fn set_app_background(app: AppHandle, state: State<'_, AppState>, id: i64, on: bool) -> CmdResult<()> {
+    state.read(|c, _| crate::db::background::set_track_background(c, id, on))?;
+    if !state.is_demo() {
+        state.shared.apps_dirty.store(true, Ordering::Relaxed);
+    }
+    let _ = app.emit("data-changed", ());
+    Ok(())
+}
+
 /// Manually mark / unmark an app as a game (sticks over auto-detection).
 #[tauri::command]
 pub fn set_game(app: AppHandle, state: State<'_, AppState>, id: i64, is_game: bool) -> CmdResult<()> {

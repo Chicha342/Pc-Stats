@@ -1,6 +1,7 @@
 //! SQLite storage: connection setup, migrations, and write/read helpers.
 
 pub mod apps;
+pub mod background;
 pub mod data;
 pub mod demo;
 pub mod games;
@@ -23,6 +24,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0004_sites.sql"),
     include_str!("migrations/0005_music.sql"),
     include_str!("migrations/0006_goals.sql"),
+    include_str!("migrations/0007_background_afk.sql"),
 ];
 
 /// Schema version this build creates (number of migrations).

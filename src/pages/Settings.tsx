@@ -43,13 +43,52 @@ function AutostartRow() {
   );
 }
 
+const AFK_PRESETS = [60, 180, 300, 600, 900];
+
+/** Free AFK threshold in minutes (0.5–60), saved on Enter / blur. */
+function AfkMinutesInput({ secs, onSave }: { secs: number; onSave: (secs: number) => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(String(secs / 60));
+  useEffect(() => setText(String(secs / 60)), [secs]);
+  const commit = () => {
+    const min = Number(text.replace(",", "."));
+    if (!Number.isFinite(min) || min <= 0) {
+      setText(String(secs / 60));
+      return;
+    }
+    const next = Math.round(Math.min(60, Math.max(0.5, min)) * 60);
+    setText(String(next / 60));
+    if (next !== secs) onSave(next);
+  };
+  return (
+    <label className="flex items-center gap-2 text-[14px] text-[var(--text-2)]">
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0.5}
+        max={60}
+        step={0.5}
+        value={text}
+        aria-label={t("settings.afkCustomLabel")}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+        className="h-9 w-24 rounded-[10px] bg-[var(--control-bg)] px-3 text-[15px] text-[var(--text-1)] tabular-nums ring-1 ring-[var(--hairline)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+      />
+      {t("settings.afkMinutes")}
+    </label>
+  );
+}
+
 function TrackingSection() {
   const { t } = useTranslation();
   const { data } = useSettings();
   const update = useUpdateSettings();
+  const [afkCustomPicked, setAfkCustom] = useState(false);
   if (!data) return null;
   const set = (patch: Partial<S>) => update.mutate({ ...data, ...patch });
-  const afkOptions = [60, 180, 300, 600, 900].map((s) => ({ value: String(s), label: t("settings.min", { n: s / 60 }) }));
+  const afkOptions = AFK_PRESETS.map((s) => ({ value: String(s), label: t("settings.min", { n: s / 60 }) }));
+  const afkCustom = afkCustomPicked || !AFK_PRESETS.includes(data.afkThresholdSecs);
   return (
     <GlassPanel className="mt-4 max-w-3xl p-5">
       <div className="mb-2 flex items-center gap-2 text-[17px] font-semibold">
@@ -62,11 +101,16 @@ function TrackingSection() {
       <Row label={t("settings.afk")} hint={t("settings.afkHint")}>
         <Segmented<string>
           label={t("settings.afk")}
-          value={String(data.afkThresholdSecs)}
-          onChange={(v) => set({ afkThresholdSecs: Number(v) })}
-          options={afkOptions}
+          value={afkCustom ? "custom" : String(data.afkThresholdSecs)}
+          onChange={(v) => (v === "custom" ? setAfkCustom(true) : (setAfkCustom(false), set({ afkThresholdSecs: Number(v) })))}
+          options={[...afkOptions, { value: "custom", label: t("settings.afkCustom") }]}
         />
       </Row>
+      {afkCustom && (
+        <Row label={t("settings.afkCustomLabel")}>
+          <AfkMinutesInput secs={data.afkThresholdSecs} onSave={(secs) => set({ afkThresholdSecs: secs })} />
+        </Row>
+      )}
       <Row label={t("settings.fullscreen")} hint={t("settings.fullscreenHint")}>
         <Toggle label={t("settings.fullscreen")} checked={data.keepActiveFullscreen} onChange={(v) => set({ keepActiveFullscreen: v })} />
       </Row>

@@ -30,6 +30,7 @@ export interface Overview {
   topApps: AppUsage[];
   categories: CategoryUsage[];
   unlocks: number;
+  afkMs: number;
   liveAppId: number | null;
 }
 
@@ -85,6 +86,8 @@ export interface AppDetail {
   color: string | null;
   isGame: boolean;
   ignored: boolean;
+  trackBackground: boolean;
+  backgroundMs: number;
   hasIcon: boolean;
   firstSeen: number;
   ms: number;
@@ -314,6 +317,9 @@ export interface Timeline {
   apps: Segment[];
   sites: Segment[];
   music: Segment[];
+  background: Segment[];
+  afk: Segment[];
+  afkMs: number;
   events: [number, string][];
 }
 
@@ -405,6 +411,7 @@ export const api = {
   openExtensionFolder: () => invoke<string>("open_extension_folder"),
   games: (range: DayRange) => invoke<GamesSummary>("get_games", { range }),
   setGame: (id: number, isGame: boolean) => invoke<void>("set_game", { id, isGame }),
+  setAppBackground: (id: number, on: boolean) => invoke<void>("set_app_background", { id, on }),
   overview: () => invoke<Overview>("get_overview"),
   apps: (range: DayRange) => invoke<AppsSummary>("get_apps", { range }),
   appDetail: (id: number, range: DayRange) => invoke<AppDetail | null>("get_app_detail", { id, range }),

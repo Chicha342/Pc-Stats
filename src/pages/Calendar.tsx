@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coffee, Flame } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { DayTimeline } from "../components/DayTimeline";
@@ -11,8 +11,24 @@ import { dayKey, parseDay } from "../lib/period";
 import { formatDuration } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 
-const CELL = 13;
 const GAP = 3;
+const LABEL_W = 30;
+const MIN_CELL = 10;
+const MAX_CELL = 22;
+
+/** Width of an element, kept up to date on resize. */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
 /** Thresholds (hours) for the 5 heat levels. */
 const LEVELS = [0, 1, 3, 5, 8];
 
@@ -43,18 +59,23 @@ function Heatmap({ year, values, selected, onSelect }: { year: number; values: M
   });
   const wd = (i: number) => new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(new Date(2024, 0, 1 + i));
   const fmt = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "long" });
+  // Cells grow to fill the card (scrolls horizontally only on very narrow windows).
+  const [box, boxW] = useWidth<HTMLDivElement>();
+  const CELL = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.floor((boxW - LABEL_W) / weeks - GAP)));
+  const X0 = LABEL_W;
+  const Y0 = 20;
   const w = weeks * (CELL + GAP);
 
   return (
-    <div className="scroll-area overflow-x-auto pb-1">
-      <svg width={w + 34} height={7 * (CELL + GAP) + 22} role="grid" aria-label={String(year)}>
+    <div ref={box} className="scroll-area overflow-x-auto pb-1">
+      <svg width={w + X0} height={7 * (CELL + GAP) + Y0} role="grid" aria-label={String(year)} className="block">
         {months.map((m) => (
-          <text key={m.m} x={34 + m.col * (CELL + GAP)} y={11} fontSize={11} fill="var(--text-3)">
+          <text key={m.m} x={X0 + m.col * (CELL + GAP)} y={11} fontSize={11} fill="var(--text-3)">
             {m.name}
           </text>
         ))}
         {[0, 2, 4].map((r) => (
-          <text key={r} x={0} y={22 + r * (CELL + GAP) + CELL - 3} fontSize={10} fill="var(--text-3)">
+          <text key={r} x={0} y={Y0 + r * (CELL + GAP) + CELL / 2 + 4} fontSize={11} fill="var(--text-3)">
             {wd(r)}
           </text>
         ))}
@@ -65,13 +86,13 @@ function Heatmap({ year, values, selected, onSelect }: { year: number; values: M
           return (
             <rect
               key={c.key}
-              x={34 + c.col * (CELL + GAP)}
-              y={20 + c.row * (CELL + GAP)}
+              x={X0 + c.col * (CELL + GAP)}
+              y={Y0 + c.row * (CELL + GAP)}
               width={CELL}
               height={CELL}
-              rx={3.5}
+              rx={Math.round(CELL / 4)}
               fill={future ? "transparent" : SHADE[level(ms)]}
-              stroke={sel ? "var(--text)" : future ? "var(--hairline)" : "transparent"}
+              stroke={sel ? "var(--text-1)" : future ? "var(--hairline)" : "transparent"}
               strokeWidth={sel ? 2 : 1}
               className={future ? "" : "cursor-pointer transition-opacity hover:opacity-75"}
               onClick={() => !future && onSelect(c.key)}
@@ -158,6 +179,11 @@ export default function Calendar() {
               {new Intl.DateTimeFormat(i18n.language, { weekday: "long", day: "numeric", month: "long" }).format(parseDay(day))}
             </div>
             <div className="text-[15px] text-[var(--text-2)]">{rep ? formatDuration(rep.totalMs) : ""}</div>
+            {tl && tl.afkMs > 0 && (
+              <div className="flex items-center gap-1.5 text-[14px] text-[var(--text-3)]" title={t("overview.afkHint")}>
+                <Coffee size={14} /> {t("calendar.afkTotal", { time: formatDuration(tl.afkMs) })}
+              </div>
+            )}
             <div className="ml-auto flex items-center gap-3">
               {rep?.topApps.slice(0, 4).map((a) => (
                 <span key={a.id} className="flex items-center gap-1.5 text-[13px] text-[var(--text-2)]">

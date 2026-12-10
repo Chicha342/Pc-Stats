@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Clock3, Layers, Trophy, Timer, CalendarCheck, PieChart, EyeOff, Pencil, Check, Gamepad2 } from "lucide-react";
+import { ArrowLeft, Clock3, Layers, Trophy, Timer, CalendarCheck, PieChart, EyeOff, Pencil, Check, Gamepad2, MonitorDot } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { PeriodPicker } from "../components/PeriodPicker";
@@ -10,7 +10,7 @@ import { HourDistribution } from "../components/HourDistribution";
 import { AppIcon } from "../components/AppIcon";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Toggle } from "../components/Toggle";
-import { useAppDetail, useCategories, useSetGame, useUpdateApp } from "../hooks/useData";
+import { useAppDetail, useCategories, useSetAppBackground, useSetGame, useUpdateApp } from "../hooks/useData";
 import { useUi } from "../store/ui";
 import { rangeFor } from "../lib/period";
 import { formatDuration } from "../lib/format";
@@ -49,6 +49,7 @@ function EditPanel({ d }: { d: Detail }) {
   const cats = useCategories();
   const update = useUpdateApp(d.id);
   const setGame = useSetGame(d.id);
+  const setBackground = useSetAppBackground(d.id);
   const [alias, setAlias] = useState(d.alias ?? "");
   useEffect(() => setAlias(d.alias ?? ""), [d.alias]);
   const save = (patch: Partial<{ alias: string | null; categoryId: number | null; ignored: boolean }>) =>
@@ -117,6 +118,16 @@ function EditPanel({ d }: { d: Detail }) {
         <Toggle label={t("detail.isGame")} checked={d.isGame} onChange={(v) => setGame.mutate(v)} />
       </div>
 
+      <div className="mb-4 flex items-center justify-between gap-4 border-t border-[var(--hairline)] pt-4">
+        <div>
+          <div className="flex items-center gap-2 text-[15px] font-medium">
+            <MonitorDot size={15} /> {t("detail.background")}
+          </div>
+          <div className="mt-0.5 text-[13px] text-[var(--text-2)]">{t("detail.backgroundHint")}</div>
+        </div>
+        <Toggle label={t("detail.background")} checked={d.trackBackground} onChange={(v) => setBackground.mutate(v)} />
+      </div>
+
       <div className="flex items-center justify-between gap-4 border-t border-[var(--hairline)] pt-4">
         <div>
           <div className="flex items-center gap-2 text-[15px] font-medium">
@@ -183,6 +194,7 @@ export default function AppDetail() {
 
   const since = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "long", year: "numeric" }).format(d.firstSeen);
   const avg = d.sessions ? d.ms / d.sessions : 0;
+  const showBg = d.trackBackground || d.backgroundMs > 0;
 
   return (
     <>
@@ -206,13 +218,14 @@ export default function AppDetail() {
         <PeriodPicker />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      <div className={`grid grid-cols-2 gap-4 lg:grid-cols-3 ${showBg ? "xl:grid-cols-7" : "xl:grid-cols-6"}`}>
         <Stat icon={Clock3} label={t("apps.total")} value={<AnimatedNumber value={d.ms} format={formatDuration} />} />
         <Stat icon={Layers} label={t("apps.sessions")} value={<AnimatedNumber value={d.sessions} />} />
         <Stat icon={Timer} label={t("detail.avgSession")} value={formatDuration(avg)} />
         <Stat icon={Trophy} label={t("detail.longest")} value={formatDuration(d.longestMs)} />
         <Stat icon={CalendarCheck} label={t("detail.daysActive")} value={`${d.daysActive} / ${d.daily.length}`} />
         <Stat icon={PieChart} label={t("detail.share")} value={`${Math.round(d.share * 1000) / 10}%`} />
+        {showBg && <Stat icon={MonitorDot} label={t("detail.backgroundTime")} value={<AnimatedNumber value={d.backgroundMs} format={formatDuration} />} />}
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">

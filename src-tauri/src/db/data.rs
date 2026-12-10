@@ -379,6 +379,7 @@ pub fn delete_history<Tz: TimeZone>(conn: &mut Connection, tz: &Tz, range: Optio
         plays: tx.execute("DELETE FROM plays WHERE start_ms >= ?1 AND start_ms < ?2", params![from, to])?,
     };
     tx.execute("DELETE FROM system_events WHERE ts_ms >= ?1 AND ts_ms < ?2", params![from, to])?;
+    super::background::delete(&tx, Some((from, to)))?;
     tx.execute("DELETE FROM goal_alerts", [])?;
     if range.is_none() {
         // Nothing references them any more; drop cached artwork too.

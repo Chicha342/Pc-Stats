@@ -101,6 +101,7 @@ pub fn run() {
             commands::regenerate_demo,
             commands::get_games,
             commands::set_game,
+            commands::set_app_background,
             commands::get_sites,
             commands::set_site_ignored,
             commands::get_extension_status,

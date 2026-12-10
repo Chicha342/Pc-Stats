@@ -284,6 +284,11 @@ pub struct Timeline {
     pub apps: Vec<Segment>,
     pub sites: Vec<Segment>,
     pub music: Vec<Segment>,
+    /// Apps tracked in the background (process running).
+    pub background: Vec<Segment>,
+    /// Away from keyboard (no input longer than the AFK threshold).
+    pub afk: Vec<Segment>,
+    pub afk_ms: i64,
     /// lock / unlock / sleep / resume / boot markers.
     pub events: Vec<(i64, String)>,
 }
@@ -351,6 +356,29 @@ pub fn timeline<Tz: TimeZone>(conn: &Connection, tz: &Tz, day: &str, live: Optio
         }
     }
 
+    let mut background = Vec::new();
+    {
+        let mut names: std::collections::HashMap<i64, (String, String)> = std::collections::HashMap::new();
+        for (id, start, end) in super::background::bg_segments(conn, s_ms, e_ms)? {
+            if !names.contains_key(&id) {
+                let meta = conn.query_row(
+                    "SELECT COALESCE(a.alias, a.display_name), COALESCE(c.color, '#8a93a6') FROM apps a
+                     LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?1",
+                    [id],
+                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+                )?;
+                names.insert(id, meta);
+            }
+            let (name, color) = names[&id].clone();
+            background.push(Segment { id, name, detail: None, color, start, end });
+        }
+    }
+    let afk: Vec<Segment> = super::background::afk_segments(conn, s_ms, e_ms)?
+        .into_iter()
+        .map(|(start, end)| Segment { id: 0, name: String::new(), detail: None, color: "#8a93a6".into(), start, end })
+        .collect();
+    let afk_ms = afk.iter().map(|a| a.end - a.start).sum();
+
     let events = {
         let mut st = conn.prepare_cached(
             "SELECT ts_ms, kind FROM system_events WHERE ts_ms >= ?1 AND ts_ms < ?2 AND kind IN ('lock','unlock','sleep','resume','boot') ORDER BY ts_ms",
@@ -370,7 +398,18 @@ pub fn timeline<Tz: TimeZone>(conn: &Connection, tz: &Tz, day: &str, live: Optio
         }
         out
     }
-    Ok(Timeline { day: day.to_string(), start_ms: s_ms, end_ms: e_ms, apps: merge(apps), sites: merge(sites), music: merge(music), events })
+    Ok(Timeline {
+        day: day.to_string(),
+        start_ms: s_ms,
+        end_ms: e_ms,
+        apps: merge(apps),
+        sites: merge(sites),
+        music: merge(music),
+        background: merge(background),
+        afk,
+        afk_ms,
+        events,
+    })
 }
 
 #[cfg(test)]
