@@ -591,3 +591,30 @@ pub fn clear_background(state: State<'_, AppState>) -> CmdResult<()> {
 pub fn has_background(state: State<'_, AppState>) -> bool {
     background_file(&data_dir(&state)).is_some()
 }
+
+// ---------- updates (GitHub Releases, only on request) ----------
+
+#[tauri::command]
+pub async fn check_update() -> CmdResult<crate::update::UpdateInfo> {
+    tauri::async_runtime::spawn_blocking(crate::update::check).await.map_err(err)?
+}
+
+/// Downloads and installs the latest version, then restarts the app.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> CmdResult<String> {
+    let v = tauri::async_runtime::spawn_blocking(crate::update::install).await.map_err(err)??;
+    // Give the UI a moment to show "restarting", then exit; a helper starts the new exe.
+    let h = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        h.exit(0);
+    });
+    Ok(v)
+}
+
+/// Opens the project's releases page (or one release under it) in the default browser.
+#[tauri::command]
+pub fn open_release_page(url: Option<String>) -> CmdResult<()> {
+    let url = url.filter(|u| u.starts_with(crate::update::RELEASES_PAGE)).unwrap_or_else(|| crate::update::RELEASES_PAGE.into());
+    std::process::Command::new("explorer").arg(url).spawn().map(|_| ()).map_err(err)
+}

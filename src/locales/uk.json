@@ -122,7 +122,19 @@
     "backgroundRemove": "Прибрати фото",
     "backgroundBlur": "Розмиття фону",
     "backgroundDim": "Приглушення фону",
-    "backgroundDimHint": "Щоб текст добре читався на яскравих фото"
+    "backgroundDimHint": "Щоб текст добре читався на яскравих фото",
+    "about": "Про програму",
+    "updatesCheck": "Перевірити оновлення",
+    "updatesHint": "Звіряє версію з GitHub лише за натисканням. Про вас нічого не надсилається.",
+    "updatesChecking": "Перевіряю GitHub…",
+    "updatesLatest": "Встановлено останню версію {{version}}",
+    "updatesAvailable": "Доступна версія {{version}} від {{date}}",
+    "updatesInstall": "Оновити до {{version}}",
+    "updatesDownloading": "Завантажую…",
+    "updatesInstalling": "Завантажую й перевіряю нову версію. Статистика збережеться.",
+    "updatesRestarting": "Версію {{version}} встановлено, перезапускаю…",
+    "updatesError": "Не вийшло: {{error}}",
+    "updatesWhatsNew": "Що нового"
   },
   "units": {
     "h": "год",

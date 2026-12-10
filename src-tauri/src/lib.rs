@@ -11,6 +11,7 @@ pub mod db;
 pub mod settings;
 mod tracker;
 mod tray;
+mod update;
 mod window;
 
 use std::borrow::Cow;
@@ -131,6 +132,9 @@ pub fn run() {
             commands::regenerate_extension_token,
             commands::open_extension_folder,
             commands::pick_background,
+            commands::check_update,
+            commands::install_update,
+            commands::open_release_page,
             commands::clear_background,
             commands::has_background,
             commands::get_music,
@@ -162,6 +166,7 @@ pub fn run() {
             commands::set_autostart,
         ])
         .setup(|app| {
+            update::cleanup_old();
             let dir = app.path().app_data_dir()?;
             let db_path = dir.join("pcstats.sqlite");
             let backup_dir = dir.join("backups");

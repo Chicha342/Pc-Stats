@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
-import { Palette, Activity, FlaskConical, RefreshCw, Puzzle, Copy, Check, FolderOpen, Eye, EyeOff, ImagePlus, X } from "lucide-react";
+import { Palette, Activity, FlaskConical, RefreshCw, Puzzle, Copy, Check, FolderOpen, Eye, EyeOff, ImagePlus, X, Download, Info, ExternalLink } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { Segmented } from "../components/Segmented";
@@ -10,7 +10,7 @@ import { useExtensionStatus, useRegenerateDemo, useRegenerateToken, useSettings,
 import { api } from "../lib/api";
 import { isTauri } from "../lib/tauri";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Settings as S } from "../lib/api";
+import type { Settings as S, UpdateInfo } from "../lib/api";
 import { DataTools } from "../components/DataTools";
 import { CategoryEditor } from "../components/CategoryEditor";
 
@@ -253,6 +253,75 @@ function DataSection() {
   );
 }
 
+type UpdState =
+  | { k: "idle" }
+  | { k: "checking" }
+  | { k: "done"; info: UpdateInfo }
+  | { k: "installing"; info: UpdateInfo }
+  | { k: "restarting"; version: string }
+  | { k: "error"; msg: string; info?: UpdateInfo };
+
+function UpdateSection() {
+  const { t, i18n } = useTranslation();
+  const [st, setSt] = useState<UpdState>({ k: "idle" });
+  const { data: ver } = useQuery({ queryKey: ["appVersion"], queryFn: () => import("@tauri-apps/api/app").then((m) => m.getVersion()), enabled: isTauri() });
+  if (!isTauri()) return null;
+  const check = () => {
+    setSt({ k: "checking" });
+    api
+      .checkUpdate()
+      .then((info) => setSt({ k: "done", info }))
+      .catch((e) => setSt({ k: "error", msg: String(e) }));
+  };
+  const install = (info: UpdateInfo) => {
+    setSt({ k: "installing", info });
+    api
+      .installUpdate()
+      .then((version) => setSt({ k: "restarting", version }))
+      .catch((e) => setSt({ k: "error", msg: String(e), info }));
+  };
+  const info = st.k === "done" || st.k === "installing" ? st.info : st.k === "error" ? st.info : undefined;
+  const mb = (b: number | null) => (b ? ` · ${(b / 1024 / 1024).toFixed(1)} МБ` : "");
+  const date = (s: string | null) => (s ? new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "long", year: "numeric" }).format(new Date(s)) : "");
+  let hint = t("settings.updatesHint");
+  if (st.k === "checking") hint = t("settings.updatesChecking");
+  else if (st.k === "done" && !st.info.available) hint = t("settings.updatesLatest", { version: st.info.current });
+  else if (info?.available) hint = t("settings.updatesAvailable", { version: info.latest, date: date(info.publishedAt) }) + mb(info.size);
+  if (st.k === "installing") hint = t("settings.updatesInstalling");
+  if (st.k === "restarting") hint = t("settings.updatesRestarting", { version: st.version });
+  if (st.k === "error") hint = t("settings.updatesError", { error: st.msg });
+  return (
+    <GlassPanel className="mt-4 max-w-3xl p-5">
+      <div className="mb-2 flex items-center gap-2 text-[17px] font-semibold">
+        <Info size={18} className="text-[var(--accent)]" /> {t("settings.about")}
+      </div>
+      <Row label={`PC Stats ${ver ?? ""}`} hint={hint}>
+        <div className="flex flex-wrap justify-end gap-2">
+          {info?.available && (
+            <button onClick={() => void api.openReleasePage(info.url)} className={btn}>
+              <ExternalLink size={14} /> {t("settings.updatesWhatsNew")}
+            </button>
+          )}
+          {info?.available ? (
+            <button
+              onClick={() => install(info)}
+              disabled={st.k === "installing"}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-[0_4px_14px_-4px_var(--accent)] transition-[filter] hover:brightness-110 disabled:opacity-60"
+            >
+              <Download size={14} className={st.k === "installing" ? "animate-bounce" : ""} />
+              {st.k === "installing" ? t("settings.updatesDownloading") : t("settings.updatesInstall", { version: info.latest })}
+            </button>
+          ) : (
+            <button onClick={check} disabled={st.k === "checking" || st.k === "restarting"} className={btn}>
+              <RefreshCw size={14} className={st.k === "checking" ? "animate-spin" : ""} /> {t("settings.updatesCheck")}
+            </button>
+          )}
+        </div>
+      </Row>
+    </GlassPanel>
+  );
+}
+
 const btn =
   "inline-flex h-9 items-center gap-2 rounded-full bg-[var(--control-bg)] px-4 text-[14px] font-medium ring-1 ring-[var(--hairline)] transition-colors hover:bg-[var(--glass-bg-strong)] disabled:opacity-50";
 
@@ -381,6 +450,7 @@ export default function Settings() {
       <CategoryEditor />
       <DataTools />
       <DataSection />
+      <UpdateSection />
     </>
   );
 }

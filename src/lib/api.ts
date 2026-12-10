@@ -259,6 +259,15 @@ export interface MusicSummary {
   nowPlaying: NowPlaying | null;
 }
 
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  available: boolean;
+  url: string;
+  publishedAt: string | null;
+  size: number | null;
+}
+
 export const coverUrl = (id: number) => `http://cover.localhost/${id}`;
 /** Custom background picture; `v` busts the cache after a new pick. */
 export const backgroundUrl = (v: number) => `http://bg.localhost/${v}`;
@@ -413,6 +422,11 @@ export const api = {
   openExtensionFolder: () => invoke<string>("open_extension_folder"),
   /** Opens a file dialog; false when cancelled. */
   pickBackground: () => invoke<boolean>("pick_background"),
+  /** Asks GitHub for the latest release (network, only on request). */
+  checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  /** Downloads the latest exe, swaps it in and restarts the app. */
+  installUpdate: () => invoke<string>("install_update"),
+  openReleasePage: (url?: string) => invoke<void>("open_release_page", { url: url ?? null }),
   clearBackground: () => invoke<void>("clear_background"),
   hasBackground: () => invoke<boolean>("has_background"),
   games: (range: DayRange) => invoke<GamesSummary>("get_games", { range }),
