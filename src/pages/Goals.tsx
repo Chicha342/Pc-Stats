@@ -187,21 +187,22 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
         role="dialog"
         aria-modal="true"
         aria-label={t(id ? "goals.editTitle" : "goals.newTitle")}
-        className="glass glass-strong w-full max-w-xl p-6"
+        className="glass glass-strong flex max-h-[calc(100vh-3rem)] w-full max-w-xl flex-col p-6"
         initial={{ opacity: 0, y: 18, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 10, scale: 0.98 }}
         transition={{ type: "spring", stiffness: 320, damping: 30 }}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex shrink-0 items-center justify-between">
           <div className="text-[20px] font-bold tracking-[-0.02em]">{t(id ? "goals.editTitle" : "goals.newTitle")}</div>
           <button onClick={onClose} aria-label={t("wrapped.close")} className="grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--control-bg)]">
             <X size={18} />
           </button>
         </div>
 
-        <div className="space-y-4">
+        {/* Only the form scrolls; title and buttons stay visible on small windows. */}
+        <div className="scroll-area -mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-1">
           <Segmented<GoalInput["kind"]>
             label={t("goals.type")}
             value={g.kind}
@@ -340,8 +341,8 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
           </div>
         </div>
 
-        {save.error && <p className="mt-3 text-[13px] text-[#ff4d6d]">{String(save.error)}</p>}
-        <div className="mt-6 flex justify-end gap-2">
+        {save.error && <p className="mt-3 shrink-0 text-[13px] text-[#ff4d6d]">{String(save.error)}</p>}
+        <div className="mt-6 flex shrink-0 justify-end gap-2">
           <button onClick={onClose} className="h-10 rounded-full px-5 text-[15px] font-medium hover:bg-[var(--control-bg)]">
             {t("goals.cancel")}
           </button>

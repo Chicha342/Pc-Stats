@@ -304,7 +304,9 @@
     "afk": "AFK",
     "afkTotal": "AFK {{time}}",
     "zoomActive": "Active hours",
-    "zoomDay": "Whole day"
+    "zoomDay": "Whole day",
+    "zoomHint": "Drag across the timeline to zoom in",
+    "zoomReset": "Reset"
   },
   "wrapped": {
     "intro": "Your year at the computer, in numbers. Use the arrow keys or click the edges.",

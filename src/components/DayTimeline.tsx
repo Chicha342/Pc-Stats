@@ -1,12 +1,17 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { AppWindow, Globe, Music2, Lock, MonitorDot, Coffee } from "lucide-react";
+import { AppWindow, Globe, Music2, Lock, MonitorDot, Coffee, ZoomOut } from "lucide-react";
 import type { Segment, Timeline } from "../lib/api";
 import { formatDuration } from "../lib/format";
 import { Segmented } from "./Segmented";
 
 const HOUR = 3_600_000;
+const MIN = 60_000;
+/** Label column (w-28) + gap-3 in front of every lane track. */
+const LABEL_PX = 124;
+/** Tick spacing candidates, minutes. */
+const STEPS = [5, 10, 15, 30, 60, 120, 180];
 const fmtTime = (ms: number, lang: string) => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(ms);
 
 type Tip = { x: number; y: number; seg: Segment; label?: string };
@@ -65,20 +70,18 @@ function Lane({
   );
 }
 
-/** First and last activity of the day, padded to whole hours (at least 4 hours wide). */
+/** First and last activity of the day, padded by 15 min and rounded to quarter hours (at least 1 hour). */
 function activeWindow(data: Timeline): [number, number] | null {
   const all = [data.apps, data.sites, data.music, data.background, data.afk].flat();
   if (!all.length) return null;
-  const first = Math.min(...all.map((s) => s.start));
-  const last = Math.max(...all.map((s) => s.end));
-  const hourOf = (ms: number) => (ms - data.startMs) / HOUR;
-  let a = Math.max(0, Math.floor(hourOf(first)) - 1);
-  let b = Math.min(24, Math.ceil(hourOf(last)) + 1);
-  while (b - a < 4) {
-    if (a > 0) a--;
-    if (b - a < 4 && b < 24) b++;
+  const q = 15 * MIN;
+  let a = Math.max(data.startMs, Math.floor((Math.min(...all.map((s) => s.start)) - q - data.startMs) / q) * q + data.startMs);
+  let b = Math.min(data.endMs, Math.ceil((Math.max(...all.map((s) => s.end)) + q - data.startMs) / q) * q + data.startMs);
+  while (b - a < HOUR) {
+    if (a > data.startMs) a -= q;
+    if (b - a < HOUR && b < data.endMs) b += q;
   }
-  return [data.startMs + a * HOUR, data.startMs + b * HOUR];
+  return [a, b];
 }
 
 /** 24-hour (or zoomed) timeline of one day: apps, websites, music, background apps, AFK; lock markers. */
@@ -86,14 +89,43 @@ export function DayTimeline({ data }: { data: Timeline }) {
   const { t, i18n } = useTranslation();
   const [tip, setTip] = useState<Tip | null>(null);
   const [zoom, setZoom] = useState<Zoom>("active");
+  /** Range picked by dragging across the lanes; overrides `zoom`. */
+  const [custom, setCustom] = useState<[number, number] | null>(null);
+  const [drag, setDrag] = useState<[number, number] | null>(null);
+  const lanes = useRef<HTMLDivElement>(null);
   const win = useMemo(() => activeWindow(data), [data]);
   const canZoom = win !== null && win[1] - win[0] < 24 * HOUR;
-  const [t0, t1] = zoom === "active" && canZoom ? win : [data.startMs, data.endMs];
+  const [t0, t1] = custom ?? (zoom === "active" && canZoom ? win : [data.startMs, data.endMs]);
   const span = t1 - t0;
-  const hours = Math.round(span / HOUR);
-  const step = hours <= 6 ? 1 : hours <= 12 ? 2 : 3;
-  const firstHour = Math.round((t0 - data.startMs) / HOUR);
-  const ticks = Array.from({ length: Math.floor(hours / step) + 1 }, (_, i) => firstHour + i * step);
+  const stepMin = STEPS.find((m) => span / (m * MIN) <= 8) ?? 180;
+  const step = stepMin * MIN;
+  const ticks: number[] = [];
+  for (let x = Math.ceil((t0 - data.startMs) / step) * step + data.startMs; x <= t1; x += step) ticks.push(x);
+  const tickLabel = (ms: number) => {
+    const m = Math.round((ms - data.startMs) / MIN);
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  };
+
+  // Drag to zoom: positions are fractions (0..1) of the track width.
+  const frac = (clientX: number) => {
+    const r = lanes.current!.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - r.left - LABEL_PX) / (r.width - LABEL_PX)));
+  };
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || e.clientX - lanes.current!.getBoundingClientRect().left < LABEL_PX) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const f = frac(e.clientX);
+    setDrag([f, f]);
+    setTip(null);
+  };
+  const onMove = (e: React.PointerEvent) => drag && setDrag([drag[0], frac(e.clientX)]);
+  const onUp = () => {
+    if (!drag) return;
+    const [a, b] = [Math.min(...drag), Math.max(...drag)];
+    setDrag(null);
+    if ((b - a) * span < 2 * MIN) return; // a click, not a drag
+    setCustom([t0 + a * span, t0 + b * span]);
+  };
   const locks = data.events.filter(([ts, k]) => (k === "lock" || k === "sleep") && ts >= t0 && ts <= t1);
   const empty = !data.apps.length && !data.sites.length && !data.music.length && !data.background.length && !data.afk.length;
 
@@ -103,12 +135,24 @@ export function DayTimeline({ data }: { data: Timeline }) {
         <p className="py-6 text-center text-[14px] text-[var(--text-2)]">{t("calendar.noData")}</p>
       ) : (
         <>
-          {canZoom && (
-            <div className="mb-3 flex justify-end">
+          {(canZoom || custom) && (
+            <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
+              <span className="text-[12px] text-[var(--text-3)]">{t("calendar.zoomHint")}</span>
+              {custom && (
+                <button
+                  onClick={() => setCustom(null)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--control-bg)] px-3 text-[13px] font-medium ring-1 ring-[var(--hairline)] hover:text-[var(--text-1)]"
+                >
+                  <ZoomOut size={14} /> {t("calendar.zoomReset")}
+                </button>
+              )}
               <Segmented<Zoom>
                 label={t("calendar.zoomActive")}
                 value={zoom}
-                onChange={setZoom}
+                onChange={(z) => {
+                  setCustom(null);
+                  setZoom(z);
+                }}
                 options={[
                   { value: "active", label: t("calendar.zoomActive") },
                   { value: "day", label: t("calendar.zoomDay") },
@@ -116,7 +160,23 @@ export function DayTimeline({ data }: { data: Timeline }) {
               />
             </div>
           )}
-          <div className="space-y-2.5">
+          <div
+            ref={lanes}
+            className="relative cursor-crosshair space-y-2.5 select-none"
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={() => setDrag(null)}
+          >
+            {drag && (
+              <div
+                className="pointer-events-none absolute top-0 bottom-7 z-10 rounded-[8px] bg-[var(--accent)]/20 ring-1 ring-[var(--accent)]"
+                style={{
+                  left: `calc(${LABEL_PX}px + ${Math.min(...drag)} * (100% - ${LABEL_PX}px))`,
+                  width: `calc(${Math.abs(drag[1] - drag[0])} * (100% - ${LABEL_PX}px))`,
+                }}
+              />
+            )}
             <Lane icon={AppWindow} label={t("calendar.apps")} segs={data.apps} t0={t0} span={span} onTip={setTip} />
             {data.sites.length > 0 && <Lane icon={Globe} label={t("calendar.sites")} segs={data.sites} t0={t0} span={span} onTip={setTip} />}
             {data.music.length > 0 && <Lane icon={Music2} label={t("calendar.music")} segs={data.music} t0={t0} span={span} onTip={setTip} />}
@@ -143,15 +203,15 @@ export function DayTimeline({ data }: { data: Timeline }) {
                     style={{ left: `${((ts - t0) / span) * 100}%` }}
                   />
                 ))}
-                {ticks.map((h, i) => (
+                {ticks.map((ms, i) => (
                   <span
-                    key={h}
+                    key={ms}
                     className={`absolute top-1.5 text-[11px] text-[var(--text-3)] tabular-nums ${
-                      i === 0 ? "" : i === ticks.length - 1 && h - firstHour === hours ? "-translate-x-full" : "-translate-x-1/2"
+                      ms === t0 ? "" : i === ticks.length - 1 && ms === t1 ? "-translate-x-full" : "-translate-x-1/2"
                     }`}
-                    style={{ left: `${((h - firstHour) / hours) * 100}%` }}
+                    style={{ left: `${((ms - t0) / span) * 100}%` }}
                   >
-                    {String(h).padStart(2, "0")}
+                    {tickLabel(ms)}
                   </span>
                 ))}
               </div>
