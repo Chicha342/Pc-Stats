@@ -104,17 +104,66 @@ function PausedBanner() {
   );
 }
 
+/** Fills the screen-time card: today's 24 hours as a mini bar chart plus a few facts. */
+function DayShape({ data }: { data: OverviewData }) {
+  const { t } = useTranslation();
+  const max = Math.max(...data.byHour, 1);
+  const nowHour = new Date().getHours();
+  const active = data.byHour.map((ms, h) => [ms, h] as const).filter(([ms]) => ms > 0);
+  const first = active[0]?.[1];
+  const peak = data.byHour.indexOf(Math.max(...data.byHour));
+  const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
+  return (
+    <div className="mt-auto pt-4">
+      <div className="flex h-14 items-end gap-[3px]" aria-hidden>
+        {data.byHour.map((ms, h) => (
+          <div
+            key={h}
+            className={`flex-1 rounded-[3px] ${h === nowHour ? "bg-white" : ms > 0 ? "bg-white/70" : "bg-white/15"}`}
+            style={{ height: `${Math.max(8, (ms / max) * 100)}%` }}
+            title={`${hh(h)} — ${formatDuration(ms)}`}
+          />
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[11px] text-white/70 tabular-nums">
+        <span>00</span>
+        <span>06</span>
+        <span>12</span>
+        <span>18</span>
+        <span>24</span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-white/85">
+        {first !== undefined && (
+          <span>
+            {t("overview.firstActivity")} <b className="text-white tabular-nums">{hh(first)}</b>
+          </span>
+        )}
+        <span>
+          {t("overview.peakHour")} <b className="text-white tabular-nums">{hh(peak)}</b>
+        </span>
+        <span>
+          {t("overview.activeHours")} <b className="text-white tabular-nums">{active.length}</b>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function TopApps({ data }: { data: OverviewData }) {
   const { t } = useTranslation();
   const max = data.topApps[0]?.ms ?? 1;
+  // On wide screens the card takes the height of its row (set by the hourly chart)
+  // and the list scrolls inside, instead of stretching the chart.
   return (
-    <GlassPanel className="p-5">
-      <div className="mb-4 flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
+    <div className="relative flex">
+      <div className="flex w-full xl:absolute xl:inset-0">
+    <GlassPanel className="flex min-h-0 w-full flex-col p-5">
+      <div className="mb-4 flex shrink-0 items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
         <AppWindow size={18} className="text-[var(--accent)]" /> {t("overview.topApps")}
       </div>
       {data.topApps.length === 0 && <p className="text-[14px] text-[var(--text-2)]">{t("overview.empty")}</p>}
-      <ul className="flex flex-col gap-3">
-        {data.topApps.slice(0, 6).map((a, i) => (
+      <ul className="scroll-area -mr-3 flex min-h-0 flex-1 flex-col gap-3 pr-2 max-xl:max-h-[420px]">
+        {data.topApps.map((a, i) => (
           <li key={a.id}>
             <Link to={`/apps/${a.id}`} className="-mx-2 block rounded-[12px] px-2 py-1 transition-colors hover:bg-[var(--control-bg)]">
             <div className="mb-1.5 flex items-center justify-between gap-3 text-[14px]">
@@ -143,6 +192,8 @@ function TopApps({ data }: { data: OverviewData }) {
         ))}
       </ul>
     </GlassPanel>
+      </div>
+    </div>
   );
 }
 
@@ -226,6 +277,7 @@ export default function Overview() {
               <Delta data={data} />
             </div>
           )}
+          {data && data.totalMs > 0 && <DayShape data={data} />}
         </StatCard>
         <StatCard
           icon={AppWindow}

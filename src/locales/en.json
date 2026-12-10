@@ -50,7 +50,10 @@
     "noSites": "No browser data",
     "noMusic": "No music today",
     "afk": "Away",
-    "afkHint": "Time without input longer than the AFK threshold while the screen was unlocked"
+    "afkHint": "Time without input longer than the AFK threshold while the screen was unlocked",
+    "firstActivity": "Started",
+    "peakHour": "Peak",
+    "activeHours": "Active hours"
   },
   "pages": {
     "apps": "Time by app and category",

@@ -32,7 +32,7 @@ export function StatCard({
         onPointerMove={g.onPointerMove}
         onPointerEnter={g.onPointerEnter}
         onPointerLeave={g.onPointerLeave}
-        className="glass h-full overflow-hidden p-5 text-white"
+        className="glass flex h-full flex-col overflow-hidden p-5 text-white"
         style={{ background: gradient, ["--glass-glare" as string]: "rgba(255,255,255,0.35)", ["--glass-edge-hi" as string]: "rgba(255,255,255,0.7)", ["--glass-edge-lo" as string]: "rgba(255,255,255,0.12)" }}
       >
         <div className="flex items-center gap-2 text-[13px] font-semibold tracking-wide text-white/90 uppercase">
