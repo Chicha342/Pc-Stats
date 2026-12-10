@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { AppWindow, Globe, Music2, Lock, MonitorDot, Coffee, ZoomOut } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { AppWindow, ChevronRight, Globe, Music2, Lock, MonitorDot, Coffee, ZoomOut } from "lucide-react";
 import type { Segment, Timeline } from "../lib/api";
 import { formatDuration } from "../lib/format";
 import { buildBlocks, type Section } from "../lib/timelineBlocks";
 import { Segmented } from "./Segmented";
+import { AppIcon } from "./AppIcon";
 
 const HOUR = 3_600_000;
 const MIN = 60_000;
 /** Label column (w-28) + gap-3 in front of every lane track. */
 const LABEL_PX = 124;
+/** Per-app rows shown before "show all". */
+const APP_ROWS = 12;
 /** Tick spacing candidates, minutes. */
 const STEPS = [5, 10, 15, 30, 60, 120, 180];
 const fmtTime = (ms: number, lang: string) => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(ms);
@@ -30,8 +34,12 @@ function Lane({
   onTip,
   striped,
   tipLabel,
+  expanded,
+  onToggle,
+  appId,
+  small,
 }: {
-  icon: typeof Globe;
+  icon?: typeof Globe;
   label: string;
   segs: Segment[];
   t0: number;
@@ -40,20 +48,48 @@ function Lane({
   onTip: (t: Tip | null) => void;
   striped?: boolean;
   tipLabel?: string;
+  /** Set together with onToggle: the label becomes a disclosure button. */
+  expanded?: boolean;
+  onToggle?: () => void;
+  /** Per-app row: app icon instead of a lucide icon. */
+  appId?: number;
+  small?: boolean;
 }) {
   const span = t1 - t0;
   const blocks = useMemo(() => buildBlocks(segs, t0, t1, buckets), [segs, t0, t1, buckets]);
   const pct = (ms: number) => ((ms - t0) / span) * 100;
   return (
     <div className="flex items-center gap-3">
-      <div className="flex w-28 shrink-0 items-center gap-2 text-[13px] font-medium text-[var(--text-2)]">
-        <Icon size={14} /> {label}
-      </div>
-      <div className="relative h-8 flex-1 rounded-[10px] bg-[var(--control-bg)] ring-1 ring-[var(--hairline)]">
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          onPointerDown={(e) => e.stopPropagation()}
+          aria-expanded={expanded}
+          className="-ml-1 flex w-[116px] shrink-0 cursor-pointer items-center gap-2 rounded-[8px] py-1 pl-1 text-[13px] font-medium text-[var(--text-2)] hover:bg-[var(--control-bg)] hover:text-[var(--text-1)]"
+        >
+          {/* The chevron takes the icon's place, so the label keeps its width. */}
+          <ChevronRight size={14} className={`shrink-0 transition-transform duration-200 ${expanded ? "rotate-90" : ""}`} />
+          <span className="truncate">{label}</span>
+        </button>
+      ) : (
+        <div
+          className={`flex w-28 shrink-0 items-center gap-2 font-medium text-[var(--text-2)] ${small ? "text-[12px]" : "text-[13px]"}`}
+          title={small ? label : undefined}
+        >
+          {appId !== undefined ? <AppIcon id={appId} name={label} color={segs[0]?.color} hasIcon size={16} /> : Icon && <Icon size={14} />}
+          <span className="truncate">{label}</span>
+        </div>
+      )}
+      <div
+        className={`relative flex-1 bg-[var(--control-bg)] ring-1 ring-[var(--hairline)] ${small ? "h-6 rounded-[8px]" : "h-8 rounded-[10px]"}`}
+      >
         {blocks.map((b) => (
           <div
             key={b.start}
-            className="absolute top-[5px] bottom-[5px] flex overflow-hidden rounded-[7px] shadow-[0_1px_6px_-1px_rgba(0,0,0,0.35)]"
+            className={`absolute flex overflow-hidden shadow-[0_1px_6px_-1px_rgba(0,0,0,0.35)] ${
+              small ? "top-[4px] bottom-[4px] rounded-[5px]" : "top-[5px] bottom-[5px] rounded-[7px]"
+            }`}
             style={{ left: `${pct(b.start)}%`, width: `max(4px, ${pct(b.end) - pct(b.start)}%)` }}
           >
             {b.sections.map((s, i) => (
@@ -103,6 +139,8 @@ export function DayTimeline({ data }: { data: Timeline }) {
   /** Range picked by dragging across the lanes; overrides `zoom`. */
   const [custom, setCustom] = useState<[number, number] | null>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
+  const [appsOpen, setAppsOpen] = useState(false);
+  const [allApps, setAllApps] = useState(false);
   const lanes = useRef<HTMLDivElement>(null);
   const [laneEl, setLaneEl] = useState<HTMLDivElement | null>(null);
   const [trackW, setTrackW] = useState(800);
@@ -146,6 +184,19 @@ export function DayTimeline({ data }: { data: Timeline }) {
     if ((b - a) * span < 2 * MIN) return; // a click, not a drag
     setCustom([t0 + a * span, t0 + b * span]);
   };
+  /** One row per app, most used (in the visible range) first. */
+  const perApp = useMemo(() => {
+    const m = new Map<number, { id: number; name: string; ms: number; segs: Segment[] }>();
+    for (const s of data.apps) {
+      const ms = Math.min(s.end, t1) - Math.max(s.start, t0);
+      let r = m.get(s.id);
+      if (!r) m.set(s.id, (r = { id: s.id, name: s.name, ms: 0, segs: [] }));
+      r.segs.push(s);
+      if (ms > 0) r.ms += ms;
+    }
+    return [...m.values()].filter((r) => r.ms > 0).sort((a, b) => b.ms - a.ms);
+  }, [data.apps, t0, t1]);
+  const shownApps = allApps ? perApp : perApp.slice(0, APP_ROWS);
   const locks = data.events.filter(([ts, k]) => (k === "lock" || k === "sleep") && ts >= t0 && ts <= t1);
   const empty = !data.apps.length && !data.sites.length && !data.music.length && !data.background.length && !data.afk.length;
 
@@ -200,7 +251,48 @@ export function DayTimeline({ data }: { data: Timeline }) {
                 }}
               />
             )}
-            <Lane icon={AppWindow} label={t("calendar.apps")} segs={data.apps} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
+            <Lane
+              icon={AppWindow}
+              label={t("calendar.apps")}
+              segs={data.apps}
+              t0={t0}
+              t1={t1}
+              buckets={buckets}
+              onTip={setTip}
+              expanded={appsOpen}
+              onToggle={() => setAppsOpen((v) => !v)}
+            />
+            <AnimatePresence initial={false}>
+              {appsOpen && perApp.length > 0 && (
+                <motion.div
+                  key="per-app"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-1.5 pb-1">
+                    {shownApps.map((a) => (
+                      <Lane key={a.id} appId={a.id} label={a.name} segs={a.segs} t0={t0} t1={t1} buckets={buckets} onTip={setTip} small />
+                    ))}
+                    {perApp.length > APP_ROWS && (
+                      <div className="flex gap-3">
+                        <div className="w-28 shrink-0" />
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => setAllApps((v) => !v)}
+                          className="cursor-pointer text-[12px] font-medium text-[var(--accent)] hover:underline"
+                        >
+                          {allApps ? t("calendar.appsFewer") : t("calendar.appsAll", { n: perApp.length })}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
             {data.sites.length > 0 && <Lane icon={Globe} label={t("calendar.sites")} segs={data.sites} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
             {data.music.length > 0 && <Lane icon={Music2} label={t("calendar.music")} segs={data.music} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
             {data.background.length > 0 && (
