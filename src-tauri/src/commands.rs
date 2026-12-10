@@ -594,9 +594,22 @@ pub fn has_background(state: State<'_, AppState>) -> bool {
 
 // ---------- updates (GitHub Releases, only on request) ----------
 
+/// Last known update check result (from the background check or the button).
+pub struct UpdateSlot(pub Mutex<Option<crate::update::UpdateInfo>>);
+
 #[tauri::command]
-pub async fn check_update() -> CmdResult<crate::update::UpdateInfo> {
-    tauri::async_runtime::spawn_blocking(crate::update::check).await.map_err(err)?
+pub async fn check_update(app: AppHandle) -> CmdResult<crate::update::UpdateInfo> {
+    use tauri::Manager;
+    let info = tauri::async_runtime::spawn_blocking(crate::update::check).await.map_err(err)??;
+    *app.state::<UpdateSlot>().0.lock().unwrap() = Some(info.clone());
+    let _ = app.emit("update-status", &info);
+    Ok(info)
+}
+
+/// What the background check found; None until it has run (or when it is off).
+#[tauri::command]
+pub fn get_update_status(slot: State<'_, UpdateSlot>) -> Option<crate::update::UpdateInfo> {
+    slot.0.lock().unwrap().clone()
 }
 
 /// Downloads and installs the latest version, then restarts the app.

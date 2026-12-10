@@ -32,11 +32,13 @@ pub struct Settings {
     pub auto_backup: bool,
     /// Autostart was set up once (release builds turn it on at first launch).
     pub autostart_initialized: bool,
+    /// Ask GitHub for a newer release at start and once a day (only the version, nothing is sent).
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { afk_threshold_secs: 180, paused: false, track_titles: true, keep_active_fullscreen: true, extra_stats: true, demo_mode: false, track_music: true, music_browsers: true, extension_token: String::new(), notifications: true, language: "ru".into(), auto_backup: true, autostart_initialized: false }
+        Self { afk_threshold_secs: 180, paused: false, track_titles: true, keep_active_fullscreen: true, extra_stats: true, demo_mode: false, track_music: true, music_browsers: true, extension_token: String::new(), notifications: true, language: "ru".into(), auto_backup: true, autostart_initialized: false, check_updates: true }
     }
 }
 

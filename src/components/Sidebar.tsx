@@ -1,5 +1,6 @@
 import { Link, NavLink } from "react-router-dom";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
@@ -13,10 +14,13 @@ import {
   Settings,
   Activity,
   FlaskConical,
+  Download,
+  LoaderCircle,
   type LucideIcon,
 } from "lucide-react";
 import { GlassPanel } from "./GlassPanel";
 import { useSettings } from "../hooks/useData";
+import { startUpdateWatch, useUpdate } from "../store/update";
 
 export const NAV: { to: string; key: string; icon: LucideIcon }[] = [
   { to: "/", key: "overview", icon: LayoutDashboard },
@@ -55,6 +59,48 @@ function Item({ to, label, Icon }: { to: string; label: string; Icon: LucideIcon
   );
 }
 
+/** Shown above Settings when GitHub has a newer version; one click updates and restarts. */
+function UpdateButton() {
+  const { t } = useTranslation();
+  const { info, phase, installing, error, install } = useUpdate();
+  useEffect(startUpdateWatch, []);
+  const busy = phase === "installing" || phase === "restarting";
+  const show = !!info?.available || busy;
+  const version = installing ?? info?.latest ?? "";
+  const sub =
+    phase === "installing" ? t("sidebar.updating") : phase === "restarting" ? t("sidebar.restarting") : phase === "error" ? t("sidebar.updateFailed") : t("sidebar.updateTo", { version });
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.button
+          key="update"
+          onClick={() => void install()}
+          disabled={busy}
+          title={phase === "error" && error ? error : `${t("sidebar.update")} ${t("sidebar.updateTo", { version })}`}
+          aria-label={`${t("sidebar.update")} ${t("sidebar.updateTo", { version })}`}
+          initial={{ opacity: 0, y: 8, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.96 }}
+          whileHover={busy ? undefined : { y: -2 }}
+          whileTap={busy ? undefined : { scale: 0.97 }}
+          transition={{ type: "spring", stiffness: 380, damping: 28 }}
+          className="update-btn relative mb-2 flex h-11 w-full items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br from-[#6d6bff] via-[#8b5cf6] to-[#c255f5] text-white shadow-[0_8px_24px_-8px_#8b5cf6,inset_0_1px_0_rgba(255,255,255,0.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-default lg:h-14 lg:justify-start lg:gap-3 lg:px-2.5"
+        >
+          <span aria-hidden className="update-shine pointer-events-none absolute inset-0" />
+          <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-white/20 ring-1 ring-white/30">
+            {busy ? <LoaderCircle size={17} strokeWidth={2.4} className="animate-spin" /> : <Download size={17} strokeWidth={2.4} />}
+          </span>
+          <span className="relative hidden min-w-0 text-left leading-tight lg:block">
+            <span className="block text-[15px] font-semibold tracking-[-0.01em]">{t("sidebar.update")}</span>
+            <span className="block truncate text-[12px] text-white/80">{sub}</span>
+          </span>
+          {phase !== "error" && !busy && <span aria-hidden className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-white shadow-[0_0_8px_white] lg:hidden" />}
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
 /** Glass "capsule" navigation. Collapses to icons on narrow windows. */
 export function Sidebar() {
   const { t } = useTranslation();
@@ -81,6 +127,7 @@ export function Sidebar() {
           <Item key={n.to} to={n.to} label={t(`nav.${n.key}`)} Icon={n.icon} />
         ))}
       </nav>
+      <UpdateButton />
       <Item to="/settings" label={t("nav.settings")} Icon={Settings} />
     </GlassPanel>
   );

@@ -125,7 +125,7 @@
     "backgroundDimHint": "Щоб текст добре читався на яскравих фото",
     "about": "Про програму",
     "updatesCheck": "Перевірити оновлення",
-    "updatesHint": "Звіряє версію з GitHub лише за натисканням. Про вас нічого не надсилається.",
+    "updatesHint": "Звіряє версію з GitHub. Про вас нічого не надсилається.",
     "updatesChecking": "Перевіряю GitHub…",
     "updatesLatest": "Встановлено останню версію {{version}}",
     "updatesAvailable": "Доступна версія {{version}} від {{date}}",
@@ -134,7 +134,10 @@
     "updatesInstalling": "Завантажую й перевіряю нову версію. Статистика збережеться.",
     "updatesRestarting": "Версію {{version}} встановлено, перезапускаю…",
     "updatesError": "Не вийшло: {{error}}",
-    "updatesWhatsNew": "Що нового"
+    "updatesWhatsNew": "Що нового",
+    "updatesAuto": "Перевіряти оновлення автоматично",
+    "updatesAutoHint": "Під час запуску й раз на день. Якщо є нова версія, у меню з'явиться кнопка «Оновити».",
+    "mb": "МБ"
   },
   "units": {
     "h": "год",
@@ -535,5 +538,12 @@
     "confirmDelete": "Видалити? Усе перейде в «Інше»",
     "newPlaceholder": "Нова категорія, наприклад «Хобі»",
     "add": "Додати"
+  },
+  "sidebar": {
+    "update": "Оновити",
+    "updateTo": "до версії {{version}}",
+    "updating": "Завантажую…",
+    "restarting": "Перезапуск…",
+    "updateFailed": "Не вийшло, натисніть ще раз"
   }
 }

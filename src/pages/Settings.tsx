@@ -6,11 +6,12 @@ import { GlassPanel } from "../components/GlassPanel";
 import { Segmented } from "../components/Segmented";
 import { Toggle } from "../components/Toggle";
 import { useUi, type Lang, type ThemeMode } from "../store/ui";
+import { useUpdate } from "../store/update";
 import { useExtensionStatus, useRegenerateDemo, useRegenerateToken, useSettings, useUpdateSettings } from "../hooks/useData";
 import { api } from "../lib/api";
 import { isTauri } from "../lib/tauri";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Settings as S, UpdateInfo } from "../lib/api";
+import type { Settings as S } from "../lib/api";
 import { DataTools } from "../components/DataTools";
 import { CategoryEditor } from "../components/CategoryEditor";
 
@@ -253,43 +254,22 @@ function DataSection() {
   );
 }
 
-type UpdState =
-  | { k: "idle" }
-  | { k: "checking" }
-  | { k: "done"; info: UpdateInfo }
-  | { k: "installing"; info: UpdateInfo }
-  | { k: "restarting"; version: string }
-  | { k: "error"; msg: string; info?: UpdateInfo };
-
 function UpdateSection() {
   const { t, i18n } = useTranslation();
-  const [st, setSt] = useState<UpdState>({ k: "idle" });
+  const { info, phase, error, installing, check, install } = useUpdate();
+  const { data: settings } = useSettings();
+  const save = useUpdateSettings();
   const { data: ver } = useQuery({ queryKey: ["appVersion"], queryFn: () => import("@tauri-apps/api/app").then((m) => m.getVersion()), enabled: isTauri() });
   if (!isTauri()) return null;
-  const check = () => {
-    setSt({ k: "checking" });
-    api
-      .checkUpdate()
-      .then((info) => setSt({ k: "done", info }))
-      .catch((e) => setSt({ k: "error", msg: String(e) }));
-  };
-  const install = (info: UpdateInfo) => {
-    setSt({ k: "installing", info });
-    api
-      .installUpdate()
-      .then((version) => setSt({ k: "restarting", version }))
-      .catch((e) => setSt({ k: "error", msg: String(e), info }));
-  };
-  const info = st.k === "done" || st.k === "installing" ? st.info : st.k === "error" ? st.info : undefined;
-  const mb = (b: number | null) => (b ? ` · ${(b / 1024 / 1024).toFixed(1)} МБ` : "");
+  const size = (b: number | null) => (b ? ` · ${(b / 1024 / 1024).toFixed(1)} ${t("settings.mb")}` : "");
   const date = (s: string | null) => (s ? new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "long", year: "numeric" }).format(new Date(s)) : "");
   let hint = t("settings.updatesHint");
-  if (st.k === "checking") hint = t("settings.updatesChecking");
-  else if (st.k === "done" && !st.info.available) hint = t("settings.updatesLatest", { version: st.info.current });
-  else if (info?.available) hint = t("settings.updatesAvailable", { version: info.latest, date: date(info.publishedAt) }) + mb(info.size);
-  if (st.k === "installing") hint = t("settings.updatesInstalling");
-  if (st.k === "restarting") hint = t("settings.updatesRestarting", { version: st.version });
-  if (st.k === "error") hint = t("settings.updatesError", { error: st.msg });
+  if (info && !info.available) hint = t("settings.updatesLatest", { version: info.current });
+  if (info?.available) hint = t("settings.updatesAvailable", { version: info.latest, date: date(info.publishedAt) }) + size(info.size);
+  if (phase === "checking") hint = t("settings.updatesChecking");
+  if (phase === "installing") hint = t("settings.updatesInstalling");
+  if (phase === "restarting") hint = t("settings.updatesRestarting", { version: installing });
+  if (phase === "error") hint = t("settings.updatesError", { error });
   return (
     <GlassPanel className="mt-4 max-w-3xl p-5">
       <div className="mb-2 flex items-center gap-2 text-[17px] font-semibold">
@@ -298,26 +278,31 @@ function UpdateSection() {
       <Row label={`PC Stats ${ver ?? ""}`} hint={hint}>
         <div className="flex flex-wrap justify-end gap-2">
           {info?.available && (
-            <button onClick={() => void api.openReleasePage(info.url)} className={btn}>
+            <button onClick={() => void api.openReleasePage(info.url)} className={`${btn} whitespace-nowrap`}>
               <ExternalLink size={14} /> {t("settings.updatesWhatsNew")}
             </button>
           )}
           {info?.available ? (
             <button
-              onClick={() => install(info)}
-              disabled={st.k === "installing"}
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-[0_4px_14px_-4px_var(--accent)] transition-[filter] hover:brightness-110 disabled:opacity-60"
+              onClick={() => void install()}
+              disabled={phase === "installing" || phase === "restarting"}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-gradient-to-r from-[#6d6bff] to-[#c255f5] px-4 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_6px_18px_-6px_#8b5cf6] transition-[filter] hover:brightness-110 disabled:opacity-60"
             >
-              <Download size={14} className={st.k === "installing" ? "animate-bounce" : ""} />
-              {st.k === "installing" ? t("settings.updatesDownloading") : t("settings.updatesInstall", { version: info.latest })}
+              <Download size={14} className={phase === "installing" ? "animate-bounce" : ""} />
+              {phase === "installing" ? t("settings.updatesDownloading") : t("settings.updatesInstall", { version: info.latest })}
             </button>
           ) : (
-            <button onClick={check} disabled={st.k === "checking" || st.k === "restarting"} className={`${btn} whitespace-nowrap`}>
-              <RefreshCw size={14} className={st.k === "checking" ? "animate-spin" : ""} /> {t("settings.updatesCheck")}
+            <button onClick={() => void check()} disabled={phase === "checking" || phase === "restarting"} className={`${btn} whitespace-nowrap`}>
+              <RefreshCw size={14} className={phase === "checking" ? "animate-spin" : ""} /> {t("settings.updatesCheck")}
             </button>
           )}
         </div>
       </Row>
+      {settings && (
+        <Row label={t("settings.updatesAuto")} hint={t("settings.updatesAutoHint")}>
+          <Toggle label={t("settings.updatesAuto")} checked={settings.checkUpdates} onChange={(v) => save.mutate({ ...settings, checkUpdates: v })} />
+        </Row>
+      )}
     </GlassPanel>
   );
 }

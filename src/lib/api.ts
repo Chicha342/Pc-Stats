@@ -158,6 +158,8 @@ export interface Settings {
   language: string;
   autoBackup: boolean;
   autostartInitialized: boolean;
+  /** Check GitHub for a newer version at start and once a day. */
+  checkUpdates: boolean;
 }
 
 export interface GameRow {
@@ -424,6 +426,8 @@ export const api = {
   pickBackground: () => invoke<boolean>("pick_background"),
   /** Asks GitHub for the latest release (network, only on request). */
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  /** Result of the background check, null until it has run. */
+  updateStatus: () => invoke<UpdateInfo | null>("get_update_status"),
   /** Downloads the latest exe, swaps it in and restarts the app. */
   installUpdate: () => invoke<string>("install_update"),
   openReleasePage: (url?: string) => invoke<void>("open_release_page", { url: url ?? null }),

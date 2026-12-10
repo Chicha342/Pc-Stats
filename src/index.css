@@ -253,3 +253,19 @@ html.reduce-transparency .glass {
 }
 html.reduce-transparency .blob { display: none; }
 html.reduce-transparency body { background: var(--page-bg); }
+
+/* Sidebar "Update" button: a soft highlight sweeps across now and then. */
+.update-shine {
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.32) 48%, transparent 66%);
+  transform: translateX(-120%);
+  animation: update-shine 4.5s ease-in-out 1s infinite;
+}
+@keyframes update-shine {
+  0%, 55% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); }
+}
+html.inactive .update-shine,
+.update-btn:disabled .update-shine { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .update-shine { animation: none; }
+}

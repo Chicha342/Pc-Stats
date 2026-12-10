@@ -125,7 +125,7 @@
     "backgroundDimHint": "Keeps text readable on bright photos",
     "about": "About",
     "updatesCheck": "Check for updates",
-    "updatesHint": "Compares the version with GitHub only when you press it. Nothing about you is sent.",
+    "updatesHint": "Compares the version with GitHub. Nothing about you is sent.",
     "updatesChecking": "Checking GitHub…",
     "updatesLatest": "You have the latest version {{version}}",
     "updatesAvailable": "Version {{version}} is available ({{date}})",
@@ -134,7 +134,10 @@
     "updatesInstalling": "Downloading and checking the new version. Your stats are kept.",
     "updatesRestarting": "Version {{version}} installed, restarting…",
     "updatesError": "Failed: {{error}}",
-    "updatesWhatsNew": "What's new"
+    "updatesWhatsNew": "What's new",
+    "updatesAuto": "Check for updates automatically",
+    "updatesAutoHint": "At start and once a day. When a new version is out, an Update button appears in the menu.",
+    "mb": "MB"
   },
   "units": {
     "h": "h",
@@ -519,5 +522,12 @@
     "confirmDelete": "Delete? Everything moves to “Other”",
     "newPlaceholder": "New category, e.g. “Hobby”",
     "add": "Add"
+  },
+  "sidebar": {
+    "update": "Update",
+    "updateTo": "to version {{version}}",
+    "updating": "Downloading…",
+    "restarting": "Restarting…",
+    "updateFailed": "Failed, click to retry"
   }
 }

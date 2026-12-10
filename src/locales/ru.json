@@ -125,7 +125,7 @@
     "backgroundDimHint": "Чтобы текст хорошо читался на ярких фото",
     "about": "О программе",
     "updatesCheck": "Проверить обновления",
-    "updatesHint": "Сверяет версию с GitHub только по нажатию. О вас ничего не отправляется.",
+    "updatesHint": "Сверяет версию с GitHub. О вас ничего не отправляется.",
     "updatesChecking": "Проверяю GitHub…",
     "updatesLatest": "Установлена последняя версия {{version}}",
     "updatesAvailable": "Доступна версия {{version}} от {{date}}",
@@ -134,7 +134,10 @@
     "updatesInstalling": "Скачиваю и проверяю новую версию. Статистика сохранится.",
     "updatesRestarting": "Версия {{version}} установлена, перезапускаю…",
     "updatesError": "Не получилось: {{error}}",
-    "updatesWhatsNew": "Что нового"
+    "updatesWhatsNew": "Что нового",
+    "updatesAuto": "Проверять обновления автоматически",
+    "updatesAutoHint": "При запуске и раз в день. Если есть новая версия, в меню появится кнопка «Обновить».",
+    "mb": "МБ"
   },
   "units": {
     "h": "ч",
@@ -535,5 +538,12 @@
     "confirmDelete": "Удалить? Всё перейдёт в «Другое»",
     "newPlaceholder": "Новая категория, например «Хобби»",
     "add": "Добавить"
+  },
+  "sidebar": {
+    "update": "Обновить",
+    "updateTo": "до версии {{version}}",
+    "updating": "Скачиваю…",
+    "restarting": "Перезапуск…",
+    "updateFailed": "Не получилось, нажмите ещё раз"
   }
 }

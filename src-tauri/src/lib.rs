@@ -133,6 +133,7 @@ pub fn run() {
             commands::open_extension_folder,
             commands::pick_background,
             commands::check_update,
+            commands::get_update_status,
             commands::install_update,
             commands::open_release_page,
             commands::clear_background,
@@ -197,6 +198,8 @@ pub fn run() {
                 }
             }
             app.manage(state);
+            app.manage(commands::UpdateSlot(Mutex::new(None)));
+            spawn_update_checks(app.handle().clone(), shared.clone());
 
             let handle = tracker::spawn(db_path.clone(), shared.clone())?;
             let app_handle = app.handle().clone();
@@ -253,5 +256,32 @@ pub fn run() {
             }
         }
         _ => {}
+    });
+}
+
+/// Background update check: 20 s after start, then once a day, while the
+/// "check for updates" setting is on. Failures (offline) are silent.
+fn spawn_update_checks(app: tauri::AppHandle, shared: Arc<tracker::Shared>) {
+    use std::time::Duration;
+    use tauri::Emitter;
+    let _ = std::thread::Builder::new().name("update-check".into()).spawn(move || {
+        let mut wait = Duration::from_secs(20);
+        loop {
+            std::thread::sleep(wait);
+            wait = Duration::from_secs(24 * 3600);
+            if shared.stop.load(Ordering::Relaxed) {
+                return;
+            }
+            if !shared.settings.read().unwrap().check_updates {
+                continue;
+            }
+            match update::check() {
+                Ok(info) => {
+                    *app.state::<commands::UpdateSlot>().0.lock().unwrap() = Some(info.clone());
+                    let _ = app.emit("update-status", &info);
+                }
+                Err(e) => log::info!("update check: {e}"),
+            }
+        }
     });
 }
