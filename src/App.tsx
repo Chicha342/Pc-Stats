@@ -15,6 +15,7 @@ import Calendar from "./pages/Calendar";
 import Wrapped from "./pages/Wrapped";
 import Goals from "./pages/Goals";
 import { useDataEvents } from "./hooks/useData";
+import { useCategoryNames } from "./hooks/useCategoryNames";
 import Settings from "./pages/Settings";
 
 function AnimatedRoutes() {
@@ -49,6 +50,7 @@ function AnimatedRoutes() {
 export default function App() {
   useAppearance();
   useDataEvents();
+  useCategoryNames();
   return (
     <MotionConfig reducedMotion="user">
       <HashRouter>

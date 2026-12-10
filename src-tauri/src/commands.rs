@@ -23,6 +23,8 @@ pub struct AppState {
     pub demo: Mutex<Option<Connection>>,
     pub demo_path: PathBuf,
     pub shared: Arc<Shared>,
+    pub db_path: PathBuf,
+    pub backup_dir: PathBuf,
 }
 
 type CmdResult<T> = Result<T, String>;
@@ -47,6 +49,18 @@ impl AppState {
         let live = *self.shared.live.lock().unwrap();
         let c = self.real.lock().unwrap();
         f(&c, live).map_err(err)
+    }
+
+    /// Run a write against the active database (demo or real).
+    pub fn write<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T>) -> CmdResult<T> {
+        if self.is_demo() {
+            let mut g = self.demo.lock().unwrap();
+            if let Some(c) = g.as_mut() {
+                return f(c).map_err(err);
+            }
+        }
+        let mut c = self.real.lock().unwrap();
+        f(&mut c).map_err(err)
     }
 
     /// Make sure the demo database exists and is current (regenerated daily so "today" has data).
@@ -339,4 +353,150 @@ pub fn test_notification(app: AppHandle, state: State<'_, AppState>) {
     let a = goals::Alert { goal_id: 0, kind: "limit".into(), scope: "total".into(), target_name: None, target_key: None, level: 80, minutes: 120, today_ms: 96 * 60_000 };
     let (title, body) = alert(lang, &a);
     notify(&app, &title, &body);
+}
+
+// ---------- data: export / import / delete / backups ----------
+
+use crate::db::data;
+use tauri_plugin_dialog::DialogExt;
+
+fn today_key() -> String {
+    time::day_key(time::local_day(&Local, Utc::now().timestamp_millis()))
+}
+
+fn picked(p: Option<tauri_plugin_dialog::FilePath>) -> CmdResult<Option<PathBuf>> {
+    p.map(|p| p.into_path().map_err(err)).transpose()
+}
+
+/// Ask for a file name and write everything as JSON. None = cancelled.
+#[tauri::command]
+pub async fn export_json(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    let Some(path) = picked(
+        app.dialog().file().add_filter("JSON", &["json"]).set_file_name(format!("pc-stats-{}.json", today_key())).blocking_save_file(),
+    )?
+    else {
+        return Ok(None);
+    };
+    let ex = state.read(|c, _| data::export(c, Utc::now().timestamp_millis()))?;
+    let f = std::fs::File::create(&path).map_err(err)?;
+    serde_json::to_writer(std::io::BufWriter::new(f), &ex).map_err(err)?;
+    Ok(Some(path.to_string_lossy().into()))
+}
+
+/// Ask for a folder and write the CSV files into a new subfolder.
+#[tauri::command]
+pub async fn export_csv(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    let Some(dir) = picked(app.dialog().file().blocking_pick_folder())? else { return Ok(None) };
+    let dir = dir.join(format!("PC Stats CSV {}", today_key()));
+    state.read(|c, _| data::export_csv(c, &Local, &dir))?;
+    let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+    Ok(Some(dir.to_string_lossy().into()))
+}
+
+const MAX_IMPORT: u64 = 1024 * 1024 * 1024;
+
+/// Merge a JSON export into the active database.
+#[tauri::command]
+pub async fn import_json(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<data::ImportStats>> {
+    let Some(path) = picked(app.dialog().file().add_filter("JSON", &["json"]).blocking_pick_file())? else { return Ok(None) };
+    let len = std::fs::metadata(&path).map_err(err)?.len();
+    if len > MAX_IMPORT {
+        return Err("file is too large".into());
+    }
+    let f = std::fs::File::open(&path).map_err(err)?;
+    let ex: data::Export = serde_json::from_reader(std::io::BufReader::new(f)).map_err(|e| format!("not a PC Stats export: {e}"))?;
+    let st = state.write(|c| data::import(c, &Local, &ex, Utc::now().timestamp_millis()))?;
+    state.shared.apps_dirty.store(true, Ordering::Relaxed);
+    let _ = app.emit("data-changed", ());
+    Ok(Some(st))
+}
+
+/// Delete history in a day range (None = everything) from the active database.
+#[tauri::command]
+pub async fn delete_data(app: AppHandle, state: State<'_, AppState>, range: Option<DayRange>) -> CmdResult<data::DeleteStats> {
+    let dates = range.map(|r| r.dates()).transpose().map_err(err)?;
+    let st = state.write(|c| data::delete_history(c, &Local, dates))?;
+    let _ = app.emit("data-changed", ());
+    Ok(st)
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Backups {
+    pub dir: String,
+    pub items: Vec<data::BackupInfo>,
+}
+
+#[tauri::command]
+pub fn list_backups(state: State<'_, AppState>) -> Backups {
+    Backups { dir: state.backup_dir.to_string_lossy().into(), items: data::list_backups(&state.backup_dir) }
+}
+
+/// Back up the real database now: into the backups folder, or to a chosen file.
+#[tauri::command]
+pub async fn backup_now(app: AppHandle, state: State<'_, AppState>, choose: bool) -> CmdResult<Option<String>> {
+    let path = if choose {
+        match picked(
+            app.dialog().file().add_filter("SQLite", &["sqlite"]).set_file_name(format!("pc-stats-{}.sqlite", today_key())).blocking_save_file(),
+        )? {
+            Some(p) => p,
+            None => return Ok(None),
+        }
+    } else {
+        std::fs::create_dir_all(&state.backup_dir).map_err(err)?;
+        state.backup_dir.join(format!("manual-{}.sqlite", chrono::Local::now().format("%Y-%m-%d_%H-%M")))
+    };
+    data::backup_to(&state.real.lock().unwrap(), &path).map_err(err)?;
+    Ok(Some(path.to_string_lossy().into()))
+}
+
+#[tauri::command]
+pub fn open_backups_folder(state: State<'_, AppState>) -> CmdResult<()> {
+    std::fs::create_dir_all(&state.backup_dir).map_err(err)?;
+    std::process::Command::new("explorer").arg(&state.backup_dir).spawn().map_err(err)?;
+    Ok(())
+}
+
+/// Replace the real database with a backup and restart. The current data is saved first
+/// as "before-restore-…" in the backups folder.
+#[tauri::command]
+pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: Option<String>) -> CmdResult<bool> {
+    let src = match path {
+        Some(p) => PathBuf::from(p),
+        None => match picked(app.dialog().file().add_filter("SQLite", &["sqlite", "db"]).set_directory(&state.backup_dir).blocking_pick_file())? {
+            Some(p) => p,
+            None => return Ok(false),
+        },
+    };
+    data::check_backup(&src, db::schema_version()).map_err(err)?;
+    std::fs::create_dir_all(&state.backup_dir).map_err(err)?;
+    let safety = state.backup_dir.join(format!("before-restore-{}.sqlite", chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")));
+    data::backup_to(&state.real.lock().unwrap(), &safety).map_err(err)?;
+    std::fs::copy(&src, state.db_path.with_extension("restore")).map_err(err)?;
+    app.request_restart();
+    Ok(true)
+}
+
+// ---------- categories ----------
+
+#[tauri::command]
+pub fn update_category(app: AppHandle, state: State<'_, AppState>, id: i64, patch: apps::CategoryPatch) -> CmdResult<()> {
+    state.read(|c, _| apps::update_category(c, id, &patch))?;
+    let _ = app.emit("data-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn create_category(app: AppHandle, state: State<'_, AppState>, patch: apps::CategoryPatch) -> CmdResult<i64> {
+    let id = state.read(|c, _| apps::create_category(c, &patch, Utc::now().timestamp_millis()))?;
+    let _ = app.emit("data-changed", ());
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn delete_category(app: AppHandle, state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    state.write(|c| apps::delete_category(c, id))?;
+    state.shared.apps_dirty.store(true, Ordering::Relaxed);
+    let _ = app.emit("data-changed", ());
+    Ok(())
 }

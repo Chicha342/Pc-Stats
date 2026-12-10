@@ -104,6 +104,35 @@ export interface Category {
   name: string | null;
   color: string;
   productivity: number;
+  items: number;
+}
+
+export interface CategoryPatch {
+  name: string | null;
+  color: string;
+  productivity: number;
+}
+
+export interface ImportStats {
+  apps: number;
+  sessions: number;
+  siteSessions: number;
+  plays: number;
+  goals: number;
+  skipped: number;
+}
+
+export interface DeleteStats {
+  sessions: number;
+  siteSessions: number;
+  plays: number;
+}
+
+export interface BackupInfo {
+  path: string;
+  name: string;
+  size: number;
+  modifiedMs: number;
 }
 
 export interface AppPatch {
@@ -124,6 +153,7 @@ export interface Settings {
   extensionToken: string;
   notifications: boolean;
   language: string;
+  autoBackup: boolean;
 }
 
 export interface GameRow {
@@ -334,6 +364,17 @@ export interface Productivity {
 }
 
 export const api = {
+  exportJson: () => invoke<string | null>("export_json"),
+  exportCsv: () => invoke<string | null>("export_csv"),
+  importJson: () => invoke<ImportStats | null>("import_json"),
+  deleteData: (range: DayRange | null) => invoke<DeleteStats>("delete_data", { range }),
+  backups: () => invoke<{ dir: string; items: BackupInfo[] }>("list_backups"),
+  backupNow: (choose: boolean) => invoke<string | null>("backup_now", { choose }),
+  openBackupsFolder: () => invoke<void>("open_backups_folder"),
+  restoreBackup: (path: string | null) => invoke<boolean>("restore_backup", { path }),
+  updateCategory: (id: number, patch: CategoryPatch) => invoke<void>("update_category", { id, patch }),
+  createCategory: (patch: CategoryPatch) => invoke<number>("create_category", { patch }),
+  deleteCategory: (id: number) => invoke<void>("delete_category", { id }),
   goals: () => invoke<GoalStatus[]>("get_goals"),
   createGoal: (goal: GoalInput) => invoke<number>("create_goal", { goal }),
   updateGoal: (id: number, goal: GoalInput) => invoke<void>("update_goal", { id, goal }),

@@ -1,6 +1,7 @@
 //! SQLite storage: connection setup, migrations, and write/read helpers.
 
 pub mod apps;
+pub mod data;
 pub mod demo;
 pub mod games;
 pub mod goals;
@@ -23,6 +24,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0005_music.sql"),
     include_str!("migrations/0006_goals.sql"),
 ];
+
+/// Schema version this build creates (number of migrations).
+pub fn schema_version() -> usize {
+    MIGRATIONS.len()
+}
 
 pub fn open(path: &Path) -> Result<Connection> {
     if let Some(dir) = path.parent() {

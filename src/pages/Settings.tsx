@@ -9,6 +9,8 @@ import { useUi, type Lang, type ThemeMode } from "../store/ui";
 import { useExtensionStatus, useRegenerateDemo, useRegenerateToken, useSettings, useUpdateSettings } from "../hooks/useData";
 import { api } from "../lib/api";
 import type { Settings as S } from "../lib/api";
+import { DataTools } from "../components/DataTools";
+import { CategoryEditor } from "../components/CategoryEditor";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -234,6 +236,8 @@ export default function Settings() {
       </GlassPanel>
       <TrackingSection />
       <ExtensionSection />
+      <CategoryEditor />
+      <DataTools />
       <DataSection />
     </>
   );

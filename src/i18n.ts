@@ -17,6 +17,8 @@ void i18n.use(initReactI18next).init({
   lng: stored ?? "ru",
   fallbackLng: "ru",
   interpolation: { escapeValue: false },
+  // Re-render when category names are added at runtime.
+  react: { bindI18nStore: "added" },
 });
 
 export default i18n;

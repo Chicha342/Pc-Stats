@@ -17,8 +17,7 @@ interface UiState {
 }
 
 /**
- * UI-only preferences. Persisted in localStorage for now;
- * moved into the SQLite `settings` table in stage 9.
+ * UI-only preferences (theme, language, transparency), kept in the webview's localStorage.
  */
 export const useUi = create<UiState>()(
   persist(

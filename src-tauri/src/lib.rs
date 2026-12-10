@@ -33,6 +33,7 @@ pub fn run() {
             window::show_main(app);
         }))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
         // Album art: http://cover.localhost/<track id>.
         .register_uri_scheme_protocol("cover", |ctx, req| {
             let id: Option<i64> = req.uri().path().trim_start_matches('/').parse().ok();
@@ -96,10 +97,27 @@ pub fn run() {
             commands::get_productivity,
             commands::set_language,
             commands::test_notification,
+            commands::export_json,
+            commands::export_csv,
+            commands::import_json,
+            commands::delete_data,
+            commands::list_backups,
+            commands::backup_now,
+            commands::open_backups_folder,
+            commands::restore_backup,
+            commands::update_category,
+            commands::create_category,
+            commands::delete_category,
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             let db_path = dir.join("pcstats.sqlite");
+            let backup_dir = dir.join("backups");
+            match db::data::apply_pending_restore(&db_path) {
+                Ok(true) => log::info!("restored database from backup"),
+                Ok(false) => {}
+                Err(e) => log::error!("restore failed: {e:#}"),
+            }
             let conn = db::open(&db_path)?;
             let mut s = settings::load(&conn)?;
             if s.extension_token.is_empty() {
@@ -112,6 +130,8 @@ pub fn run() {
                 demo: Mutex::new(None),
                 demo_path: dir.join("demo.sqlite"),
                 shared: shared.clone(),
+                db_path: db_path.clone(),
+                backup_dir: backup_dir.clone(),
             };
             if s.demo_mode {
                 if let Err(e) = state.ensure_demo(false) {
@@ -129,7 +149,7 @@ pub fn run() {
                 let _ = app_handle.emit("data-changed", ());
             });
             let h3 = app.handle().clone();
-            let alerts = tracker::alerts::spawn(db_path.clone(), shared.clone(), move |a| {
+            let alerts = tracker::alerts::spawn(db_path.clone(), backup_dir, shared.clone(), move |a| {
                 let lang = core::text::Lang::parse(&h3.state::<AppState>().shared.settings.read().unwrap().language);
                 let (title, body) = core::text::alert(lang, a);
                 commands::notify(&h3, &title, &body);

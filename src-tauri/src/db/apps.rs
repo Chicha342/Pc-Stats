@@ -106,6 +106,8 @@ pub struct Category {
     pub name: Option<String>,
     pub color: String,
     pub productivity: i64,
+    /// Apps + sites in this category.
+    pub items: i64,
 }
 
 fn fill_days(from: NaiveDate, to: NaiveDate, data: HashMap<String, i64>) -> Vec<DayPoint> {
@@ -369,11 +371,65 @@ pub fn detail<Tz: TimeZone>(
 }
 
 pub fn categories(conn: &Connection) -> Result<Vec<Category>> {
-    let mut st = conn.prepare_cached("SELECT id, key, name, color, productivity FROM categories ORDER BY sort, id")?;
+    let mut st = conn.prepare_cached(
+        "SELECT c.id, c.key, c.name, c.color, c.productivity,
+                (SELECT COUNT(*) FROM apps a WHERE a.category_id = c.id) + (SELECT COUNT(*) FROM sites s WHERE s.category_id = c.id)
+         FROM categories c ORDER BY c.sort, c.id",
+    )?;
     let rows = st.query_map([], |r| {
-        Ok(Category { id: r.get(0)?, key: r.get(1)?, name: r.get(2)?, color: r.get(3)?, productivity: r.get(4)? })
+        Ok(Category { id: r.get(0)?, key: r.get(1)?, name: r.get(2)?, color: r.get(3)?, productivity: r.get(4)?, items: r.get(5)? })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryPatch {
+    /// Empty / None = the built-in localized name.
+    pub name: Option<String>,
+    pub color: String,
+    pub productivity: i64,
+}
+
+fn check_patch(p: &CategoryPatch) -> Result<Option<String>> {
+    anyhow::ensure!(p.color.len() == 7 && p.color.starts_with('#') && p.color[1..].chars().all(|c| c.is_ascii_hexdigit()), "bad color");
+    anyhow::ensure!((-2..=2).contains(&p.productivity), "bad productivity");
+    let name = p.name.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(|s| s.chars().take(40).collect());
+    Ok(name)
+}
+
+pub fn update_category(conn: &Connection, id: i64, p: &CategoryPatch) -> Result<()> {
+    let name = check_patch(p)?;
+    let n = conn.execute("UPDATE categories SET name = ?2, color = ?3, productivity = ?4 WHERE id = ?1", params![id, name, p.color, p.productivity])?;
+    anyhow::ensure!(n == 1, "no such category");
+    Ok(())
+}
+
+pub fn create_category(conn: &Connection, p: &CategoryPatch, now_ms: i64) -> Result<i64> {
+    let name = check_patch(p)?;
+    anyhow::ensure!(name.is_some(), "name required");
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM categories", [], |r| r.get(0))?;
+    anyhow::ensure!(count < 40, "too many categories");
+    conn.execute(
+        "INSERT INTO categories (key, name, color, productivity, sort)
+         VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(sort), 0) + 1 FROM categories))",
+        params![format!("custom-{now_ms:x}"), name, p.color, p.productivity],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// Only custom categories can go; their apps and sites move to "other", their goals are removed.
+pub fn delete_category(conn: &mut Connection, id: i64) -> Result<()> {
+    let key: String = conn.query_row("SELECT key FROM categories WHERE id = ?1", [id], |r| r.get(0))?;
+    anyhow::ensure!(key.starts_with("custom-"), "built-in categories cannot be deleted");
+    let tx = conn.transaction()?;
+    let other = "(SELECT id FROM categories WHERE key = 'other')";
+    tx.execute(&format!("UPDATE apps SET category_id = {other} WHERE category_id = ?1"), [id])?;
+    tx.execute(&format!("UPDATE sites SET category_id = {other} WHERE category_id = ?1"), [id])?;
+    tx.execute("DELETE FROM goals WHERE scope = 'category' AND target_id = ?1", [id])?;
+    tx.execute("DELETE FROM categories WHERE id = ?1", [id])?;
+    tx.commit()?;
+    Ok(())
 }
 
 #[derive(Debug, Deserialize)]
@@ -469,5 +525,30 @@ mod tests {
         update_app(&c, a, &AppPatch { alias: Some(" Редактор ".into()), category_id: None, ignored: false }).unwrap();
         let d = detail(&c, &tz, a, &r("2026-03-01", "2026-03-04"), None).unwrap().unwrap();
         assert_eq!(d.name, "Редактор");
+    }
+
+    #[test]
+    fn category_editing() {
+        let mut c = crate::db::open_in_memory().unwrap();
+        let p = |name: Option<&str>, color: &str, w: i64| CategoryPatch { name: name.map(Into::into), color: color.into(), productivity: w };
+        assert!(create_category(&c, &p(None, "#112233", 1), 1).is_err(), "name required");
+        assert!(create_category(&c, &p(Some("X"), "red", 1), 1).is_err());
+        assert!(create_category(&c, &p(Some("X"), "#112233", 3), 1).is_err());
+        let id = create_category(&c, &p(Some("  Хобби  "), "#112233", 1), 1).unwrap();
+        let app = store::ensure_app(&c, r"C:\x\blender.exe", || "Blender".into(), 0).unwrap();
+        c.execute("UPDATE apps SET category_id = ?1 WHERE id = ?2", params![id, app]).unwrap();
+        let cats = categories(&c).unwrap();
+        let mine = cats.iter().find(|x| x.id == id).unwrap();
+        assert_eq!((mine.name.as_deref(), mine.items), (Some("Хобби"), 1));
+
+        let work = cats.iter().find(|x| x.key == "work").unwrap().id;
+        update_category(&c, work, &p(Some(""), "#000000", 1)).unwrap();
+        let w = categories(&c).unwrap().into_iter().find(|x| x.id == work).unwrap();
+        assert_eq!((w.name, w.productivity), (None, 1));
+        assert!(delete_category(&mut c, work).is_err(), "built-in stays");
+
+        delete_category(&mut c, id).unwrap();
+        let key: String = c.query_row("SELECT c.key FROM apps a JOIN categories c ON c.id = a.category_id WHERE a.id = ?1", [app], |r| r.get(0)).unwrap();
+        assert_eq!(key, "other");
     }
 }
