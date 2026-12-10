@@ -2476,6 +2476,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "log",
+ "png",
  "rusqlite",
  "serde",
  "serde_json",

@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,9 +12,11 @@ import {
   Target,
   Settings,
   Activity,
+  FlaskConical,
   type LucideIcon,
 } from "lucide-react";
 import { GlassPanel } from "./GlassPanel";
+import { useSettings } from "../hooks/useData";
 
 export const NAV: { to: string; key: string; icon: LucideIcon }[] = [
   { to: "/", key: "overview", icon: LayoutDashboard },
@@ -56,6 +58,7 @@ function Item({ to, label, Icon }: { to: string; label: string; Icon: LucideIcon
 /** Glass "capsule" navigation. Collapses to icons on narrow windows. */
 export function Sidebar() {
   const { t } = useTranslation();
+  const demo = useSettings().data?.demoMode;
   return (
     <GlassPanel noGlare className="flex h-full w-[68px] shrink-0 flex-col rounded-[28px] p-3 lg:w-[220px]">
       <div className="mb-5 flex items-center gap-2.5 px-1.5 pt-1">
@@ -64,6 +67,15 @@ export function Sidebar() {
         </div>
         <span className="hidden text-[17px] font-semibold tracking-[-0.02em] lg:block">{t("app.name")}</span>
       </div>
+      {demo && (
+        <Link
+          to="/settings"
+          title={t("settings.demoActive")}
+          className="mx-1 mb-3 flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#ff9f0a] to-[#ff5f6d] px-2 py-1 text-[12px] font-semibold text-white shadow-sm"
+        >
+          <FlaskConical size={13} strokeWidth={2.4} /> <span className="hidden lg:inline">{t("settings.demoBadge")}</span>
+        </Link>
+      )}
       <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
         {NAV.map((n) => (
           <Item key={n.to} to={n.to} label={t(`nav.${n.key}`)} Icon={n.icon} />

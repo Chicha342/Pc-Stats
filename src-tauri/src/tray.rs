@@ -28,7 +28,7 @@ pub fn create(app: &AppHandle, paused: bool) -> tauri::Result<()> {
                 let state = app.state::<AppState>();
                 let mut s = state.shared.settings.read().unwrap().clone();
                 s.paused = !s.paused;
-                if let Ok(conn) = state.db.lock() {
+                if let Ok(conn) = state.real.lock() {
                     let _ = crate::settings::save(&conn, &s);
                 }
                 let paused = s.paused;
@@ -60,4 +60,5 @@ pub fn sync_paused(app: &AppHandle, paused: bool) {
         let _ = tray.set_tooltip(Some(if paused { "PC Stats — пауза" } else { "PC Stats" }));
     }
     let _ = app.emit("settings-changed", ());
+    let _ = app.emit("data-changed", ());
 }

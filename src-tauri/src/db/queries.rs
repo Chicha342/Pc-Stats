@@ -26,6 +26,7 @@ pub struct AppUsage {
     pub color: Option<String>,
     pub ms: i64,
     pub sessions: i64,
+    pub has_icon: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -62,7 +63,7 @@ fn hours(conn: &Connection, day: &str) -> Result<Vec<i64>> {
 
 fn apps_for_day(conn: &Connection, day: &str) -> Result<Vec<AppUsage>> {
     let mut st = conn.prepare_cached(
-        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, d.ms, d.sessions
+        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, d.ms, d.sessions, a.icon IS NOT NULL
          FROM daily_app d
          JOIN apps a ON a.id = d.app_id
          LEFT JOIN categories c ON c.id = a.category_id
@@ -77,6 +78,7 @@ fn apps_for_day(conn: &Connection, day: &str) -> Result<Vec<AppUsage>> {
             color: r.get(4)?,
             ms: r.get(5)?,
             sessions: r.get(6)?,
+            has_icon: r.get(7)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -84,7 +86,7 @@ fn apps_for_day(conn: &Connection, day: &str) -> Result<Vec<AppUsage>> {
 
 fn app_meta(conn: &Connection, id: i64) -> Result<AppUsage> {
     Ok(conn.query_row(
-        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color
+        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, a.icon IS NOT NULL
          FROM apps a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?1",
         [id],
         |r| {
@@ -96,6 +98,7 @@ fn app_meta(conn: &Connection, id: i64) -> Result<AppUsage> {
                 color: r.get(4)?,
                 ms: 0,
                 sessions: 0,
+                has_icon: r.get(5)?,
             })
         },
     )?)

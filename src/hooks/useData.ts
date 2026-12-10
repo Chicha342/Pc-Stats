@@ -1,22 +1,62 @@
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { api, type Settings } from "../lib/api";
+import { api, type AppPatch, type DayRange, type Settings } from "../lib/api";
 import { isTauri } from "../lib/tauri";
 
 const enabled = isTauri();
+const LIVE = 5_000;
 
-export function useOverview() {
-  return useQuery({ queryKey: ["overview"], queryFn: api.overview, enabled, refetchInterval: 5_000 });
-}
-
-export function useSettings() {
+/** Refetch everything when the backend says data changed (demo toggle, pause, edits). */
+export function useDataEvents() {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
-    const un = listen("settings-changed", () => qc.invalidateQueries({ queryKey: ["settings"] }));
-    return () => void un.then((f) => f());
+    const subs = [
+      listen("data-changed", () => qc.invalidateQueries()),
+      listen("settings-changed", () => qc.invalidateQueries({ queryKey: ["settings"] })),
+    ];
+    return () => subs.forEach((p) => void p.then((f) => f()));
   }, [qc]);
+}
+
+export function useOverview() {
+  return useQuery({ queryKey: ["overview"], queryFn: api.overview, enabled, refetchInterval: LIVE });
+}
+
+export function useApps(range: DayRange) {
+  return useQuery({
+    queryKey: ["apps", range],
+    queryFn: () => api.apps(range),
+    enabled,
+    refetchInterval: LIVE,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAppDetail(id: number, range: DayRange) {
+  return useQuery({
+    queryKey: ["app", id, range],
+    queryFn: () => api.appDetail(id, range),
+    enabled,
+    refetchInterval: LIVE,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCategories() {
+  return useQuery({ queryKey: ["categories"], queryFn: api.categories, enabled, staleTime: 60_000 });
+}
+
+export function useUpdateApp(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: AppPatch) => api.updateApp(id, p),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useSettings() {
   return useQuery({ queryKey: ["settings"], queryFn: api.settings, enabled });
 }
 
@@ -27,7 +67,12 @@ export function useUpdateSettings() {
     onMutate: (s) => qc.setQueryData(["settings"], s),
     onSuccess: (s) => {
       qc.setQueryData(["settings"], s);
-      void qc.invalidateQueries({ queryKey: ["overview"] });
+      void qc.invalidateQueries();
     },
   });
+}
+
+export function useRegenerateDemo() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.regenerateDemo, onSuccess: () => qc.invalidateQueries() });
 }

@@ -5,11 +5,13 @@ import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { useAppearance } from "./hooks/useAppearance";
 import Overview from "./pages/Overview";
+import Apps from "./pages/Apps";
+import AppDetail from "./pages/AppDetail";
+import { useDataEvents } from "./hooks/useData";
 import Settings from "./pages/Settings";
 import Placeholder from "./pages/Placeholder";
 
 const PLACEHOLDERS: { path: string; page: string; stage: number }[] = [
-  { path: "/apps", page: "apps", stage: 3 },
   { path: "/games", page: "games", stage: 4 },
   { path: "/sites", page: "sites", stage: 5 },
   { path: "/music", page: "music", stage: 6 },
@@ -31,6 +33,8 @@ function AnimatedRoutes() {
       >
         <Routes location={location}>
           <Route path="/" element={<Overview />} />
+          <Route path="/apps" element={<Apps />} />
+          <Route path="/apps/:id" element={<AppDetail />} />
           <Route path="/settings" element={<Settings />} />
           {PLACEHOLDERS.map((p) => (
             <Route key={p.path} path={p.path} element={<Placeholder page={p.page} stage={p.stage} />} />
@@ -43,6 +47,7 @@ function AnimatedRoutes() {
 
 export default function App() {
   useAppearance();
+  useDataEvents();
   return (
     <MotionConfig reducedMotion="user">
       <HashRouter>

@@ -1,6 +1,7 @@
 //! Background tracker thread: samples the foreground window once a second,
 //! feeds the sessionizer and writes sessions to SQLite.
 
+pub mod icon;
 pub mod win;
 
 use std::collections::HashMap;
@@ -51,6 +52,7 @@ struct Tracker {
     last_checkpoint: i64,
     was_locked: bool,
     last_tick: i64,
+    ticks: u64,
 }
 
 impl Tracker {
@@ -114,7 +116,25 @@ impl Tracker {
         Ok(())
     }
 
+    /// Extract a few missing icons per call (cheap, keeps ticks short).
+    fn extract_icons(&mut self) -> Result<()> {
+        for (id, path) in store::apps_missing_icon(&self.conn, 3)? {
+            #[cfg(target_os = "windows")]
+            let png = icon::icon_png(&path, 64);
+            #[cfg(not(target_os = "windows"))]
+            let png: Option<Vec<u8>> = { let _ = &path; None };
+            store::set_icon(&self.conn, id, png.as_deref())?;
+        }
+        Ok(())
+    }
+
     fn tick(&mut self) -> Result<()> {
+        self.ticks += 1;
+        if self.ticks % 10 == 2 {
+            if let Err(e) = self.extract_icons() {
+                log::warn!("icon extraction failed: {e:#}");
+            }
+        }
         let now = Utc::now().timestamp_millis();
         let settings = self.shared.settings.read().unwrap().clone();
         self.sz.set_afk_ms(settings.afk_threshold_secs as i64 * 1000);
@@ -200,6 +220,7 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>) -> Result<JoinHandle<()>> {
         #[cfg(not(target_os = "windows"))]
         was_locked: false,
         last_tick: 0,
+        ticks: 0,
     };
     t.load_apps()?;
 

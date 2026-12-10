@@ -1,11 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { Palette, Activity } from "lucide-react";
+import { Palette, Activity, FlaskConical, RefreshCw } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { Segmented } from "../components/Segmented";
 import { Toggle } from "../components/Toggle";
 import { useUi, type Lang, type ThemeMode } from "../store/ui";
-import { useSettings, useUpdateSettings } from "../hooks/useData";
+import { useRegenerateDemo, useSettings, useUpdateSettings } from "../hooks/useData";
 import type { Settings as S } from "../lib/api";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -56,6 +56,38 @@ function TrackingSection() {
   );
 }
 
+function DataSection() {
+  const { t } = useTranslation();
+  const { data } = useSettings();
+  const update = useUpdateSettings();
+  const regen = useRegenerateDemo();
+  if (!data) return null;
+  return (
+    <GlassPanel className="mt-4 max-w-3xl p-5">
+      <div className="mb-2 flex items-center gap-2 text-[17px] font-semibold">
+        <FlaskConical size={18} className="text-[var(--accent)]" /> {t("settings.data")}
+      </div>
+      <Row label={t("settings.demo")} hint={t("settings.demoHint")}>
+        <div className="flex items-center gap-3">
+          {update.isPending && <span className="text-[13px] text-[var(--text-2)]">{t("settings.generating")}</span>}
+          <Toggle label={t("settings.demo")} checked={data.demoMode} onChange={(v) => update.mutate({ ...data, demoMode: v })} />
+        </div>
+      </Row>
+      {data.demoMode && (
+        <Row label={t("settings.regenerate")} hint={t("settings.regenerateHint")}>
+          <button
+            onClick={() => regen.mutate()}
+            disabled={regen.isPending}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--control-bg)] px-4 text-[14px] font-medium ring-1 ring-[var(--hairline)] transition-colors hover:bg-[var(--glass-bg-strong)] disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={regen.isPending ? "animate-spin" : ""} /> {t("settings.regenerateBtn")}
+          </button>
+        </Row>
+      )}
+    </GlassPanel>
+  );
+}
+
 export default function Settings() {
   const { t } = useTranslation();
   const ui = useUi();
@@ -95,6 +127,7 @@ export default function Settings() {
         </Row>
       </GlassPanel>
       <TrackingSection />
+      <DataSection />
     </>
   );
 }

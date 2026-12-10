@@ -10,6 +10,8 @@ import { useOverview, useSettings, useUpdateSettings } from "../hooks/useData";
 import { formatDuration } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 import type { Overview as OverviewData } from "../lib/api";
+import { AppIcon } from "../components/AppIcon";
+import { Link } from "react-router-dom";
 
 const G = {
   screen: "linear-gradient(135deg,#6a5cff 0%,#8f5bff 45%,#d35bf5 100%)",
@@ -67,8 +69,10 @@ function TopApps({ data }: { data: OverviewData }) {
       <ul className="flex flex-col gap-3">
         {data.topApps.slice(0, 6).map((a, i) => (
           <li key={a.id}>
-            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[14px]">
+            <Link to={`/apps/${a.id}`} className="-mx-2 block rounded-[12px] px-2 py-1 transition-colors hover:bg-[var(--control-bg)]">
+            <div className="mb-1.5 flex items-center justify-between gap-3 text-[14px]">
               <span className="flex min-w-0 items-center gap-2 font-medium">
+                <AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={22} />
                 <span className="truncate">{a.name}</span>
                 {a.id === data.liveAppId && (
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#34c759]/15 px-1.5 py-px text-[11px] font-semibold text-[#1f8a3b] dark:text-[#4cd964]">
@@ -87,6 +91,7 @@ function TopApps({ data }: { data: OverviewData }) {
                 transition={{ type: "spring", stiffness: 120, damping: 22, delay: i * 0.04 }}
               />
             </div>
+            </Link>
           </li>
         ))}
       </ul>

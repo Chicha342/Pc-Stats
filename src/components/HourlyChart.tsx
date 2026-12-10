@@ -1,6 +1,6 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTranslation } from "react-i18next";
-import { formatDuration, formatShort } from "../lib/format";
+import { durationTicks, formatDuration, formatShort } from "../lib/format";
 
 interface Datum {
   h: number;
@@ -30,6 +30,7 @@ function GlassTooltip({ active, payload, label }: { active?: boolean; payload?: 
 /** Active time per hour, today vs yesterday. */
 export function HourlyChart({ today, yesterday }: { today: number[]; yesterday: number[] }) {
   const data: Datum[] = today.map((v, h) => ({ h, today: v, yesterday: yesterday[h] ?? 0 }));
+  const yTicks = durationTicks(Math.max(0, ...today, ...yesterday));
   return (
     <div className="h-52 w-full">
       <ResponsiveContainer>
@@ -53,10 +54,9 @@ export function HourlyChart({ today, yesterday }: { today: number[]; yesterday: 
             axisLine={false}
             width={58}
             tickFormatter={formatShort}
-            allowDecimals={false}
+            ticks={yTicks}
             tick={{ fill: "var(--text-3)", fontSize: 11 }}
-            domain={[0, (max: number) => Math.max(max, 15 * 60_000)]}
-            tickCount={4}
+            domain={[0, yTicks[yTicks.length - 1]]}
           />
           <Tooltip cursor={{ fill: "var(--control-bg)", radius: 6 }} content={<GlassTooltip />} />
           <Bar dataKey="yesterday" fill="var(--text-3)" fillOpacity={0.25} radius={[4, 4, 2, 2]} />

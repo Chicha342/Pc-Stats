@@ -81,7 +81,16 @@
     "fullscreenHint": "Gamepad games, movies, presentations",
     "extra": "Extra statistics",
     "extraHint": "Screen unlocks, PC uptime, most active hour",
-    "min": "{{n}} min"
+    "min": "{{n}} min",
+    "data": "Data",
+    "demo": "Demo data",
+    "demoHint": "Show a generated year of usage to preview reports. Real tracking keeps running.",
+    "demoBadge": "Demo",
+    "demoActive": "Demo data mode is on",
+    "generating": "Generating…",
+    "regenerate": "Regenerate demo",
+    "regenerateHint": "Generate fresh data up to today",
+    "regenerateBtn": "Regenerate"
   },
   "units": {
     "h": "h",
@@ -95,5 +104,41 @@
     "social": "Social",
     "media": "Media",
     "other": "Other"
+  },
+  "period": {
+    "label": "Period",
+    "today": "Today",
+    "week": "Week",
+    "month": "Month",
+    "year": "Year"
+  },
+  "apps": {
+    "total": "Total",
+    "perDay": "Daily average",
+    "count": "Apps",
+    "sessions": "Sessions",
+    "byDay": "By day",
+    "search": "Search apps",
+    "all": "All",
+    "categoryFilter": "Filter by category",
+    "nothing": "Nothing found",
+    "sessionsShort": "{{n}} sess.",
+    "game": "Game"
+  },
+  "detail": {
+    "settings": "App settings",
+    "rename": "Custom name",
+    "save": "Save",
+    "category": "Category",
+    "ignore": "Don't track",
+    "ignoreHint": "Time in this app won't be recorded and disappears from stats",
+    "recent": "Recent sessions",
+    "notFound": "App not found",
+    "since": "first seen {{date}}",
+    "avgSession": "Average session",
+    "longest": "Longest",
+    "daysActive": "Days used",
+    "share": "Share of time",
+    "byHour": "Time of day"
   }
 }

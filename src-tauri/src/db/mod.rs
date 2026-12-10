@@ -1,5 +1,7 @@
 //! SQLite storage: connection setup, migrations, and write/read helpers.
 
+pub mod apps;
+pub mod demo;
 pub mod queries;
 pub mod store;
 
@@ -8,7 +10,10 @@ use rusqlite::Connection;
 use std::path::Path;
 
 /// Ordered migrations; index + 1 == schema version stored in `PRAGMA user_version`.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_init.sql"),
+    include_str!("migrations/0002_icons.sql"),
+];
 
 pub fn open(path: &Path) -> Result<Connection> {
     if let Some(dir) = path.parent() {

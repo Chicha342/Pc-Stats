@@ -149,6 +149,18 @@ pub fn log_boot_once(conn: &Connection, boot_ts: i64) -> Result<()> {
     Ok(())
 }
 
+/// Apps whose icon hasn't been extracted yet (id, exe_path).
+pub fn apps_missing_icon(conn: &Connection, limit: i64) -> Result<Vec<(i64, String)>> {
+    let mut st = conn.prepare_cached("SELECT id, exe_path FROM apps WHERE icon_checked = 0 LIMIT ?1")?;
+    let rows = st.query_map([limit], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn set_icon(conn: &Connection, app_id: i64, png: Option<&[u8]>) -> Result<()> {
+    conn.execute("UPDATE apps SET icon = ?2, icon_checked = 1 WHERE id = ?1", params![app_id, png])?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
