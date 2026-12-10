@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Music2, Headphones, Disc3, Mic2, ListMusic, Pause } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
@@ -30,19 +30,15 @@ function Metric({ icon: Icon, label, value, hint }: { icon: typeof Music2; label
   );
 }
 
-/** Animated equalizer bars (static when paused or reduced motion). */
+/** Animated equalizer bars (CSS, so it pauses with the rest when the window is idle). */
 function Equalizer({ on }: { on: boolean }) {
-  const reduce = useReducedMotion();
   return (
     <div className="flex h-4 items-end gap-[3px]" aria-hidden>
       {[0.5, 1, 0.7, 0.9].map((h, i) => (
-        <motion.span
+        <span
           key={i}
-          className="w-[3px] rounded-full bg-white"
-          style={{ height: `${h * 100}%` }}
-          animate={on && !reduce ? { scaleY: [0.35, 1, 0.5, 0.85, 0.35] } : { scaleY: 0.35 }}
-          transition={{ duration: 1.1 + i * 0.13, repeat: Infinity, ease: "easeInOut" }}
-          initial={false}
+          className={`w-[3px] origin-bottom rounded-full bg-white ${on ? "eq-bar" : ""}`}
+          style={{ height: `${h * 100}%`, transform: on ? undefined : "scaleY(0.35)", animationDuration: `${1.1 + i * 0.13}s` }}
         />
       ))}
     </div>

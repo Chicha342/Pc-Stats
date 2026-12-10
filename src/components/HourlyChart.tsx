@@ -1,3 +1,4 @@
+import { useEntryAnimation } from "../hooks/useEntryAnimation";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTranslation } from "react-i18next";
 import { durationTicks, formatDuration, formatShort } from "../lib/format";
@@ -29,6 +30,7 @@ function GlassTooltip({ active, payload, label }: { active?: boolean; payload?: 
 
 /** Active time per hour, today vs yesterday. */
 export function HourlyChart({ today, yesterday }: { today: number[]; yesterday: number[] }) {
+  const entry = useEntryAnimation();
   const data: Datum[] = today.map((v, h) => ({ h, today: v, yesterday: yesterday[h] ?? 0 }));
   const yTicks = durationTicks(Math.max(0, ...today, ...yesterday));
   return (
@@ -60,7 +62,7 @@ export function HourlyChart({ today, yesterday }: { today: number[]; yesterday: 
           />
           <Tooltip cursor={{ fill: "var(--control-bg)", radius: 6 }} content={<GlassTooltip />} />
           <Bar dataKey="yesterday" fill="var(--text-3)" fillOpacity={0.25} radius={[4, 4, 2, 2]} />
-          <Bar dataKey="today" fill="url(#bar-today)" radius={[5, 5, 2, 2]} animationDuration={700} />
+          <Bar dataKey="today" fill="url(#bar-today)" radius={[5, 5, 2, 2]} animationDuration={700} isAnimationActive={entry} />
         </BarChart>
       </ResponsiveContainer>
     </div>

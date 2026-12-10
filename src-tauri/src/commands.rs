@@ -142,8 +142,9 @@ pub fn apply_settings(app: &AppHandle, state: &AppState, settings: Settings) -> 
     s.afk_threshold_secs = s.afk_threshold_secs.clamp(30, 3600);
     // The token only changes through regenerate_extension_token.
     s.extension_token = state.shared.settings.read().unwrap().extension_token.clone();
-    // The language only changes through set_language.
+    // These only change through their own commands.
     s.language = state.shared.settings.read().unwrap().language.clone();
+    s.autostart_initialized = state.shared.settings.read().unwrap().autostart_initialized;
     if s.demo_mode {
         state.ensure_demo(false).map_err(err)?;
     }
@@ -499,4 +500,17 @@ pub fn delete_category(app: AppHandle, state: State<'_, AppState>, id: i64) -> C
     state.shared.apps_dirty.store(true, Ordering::Relaxed);
     let _ = app.emit("data-changed", ());
     Ok(())
+}
+
+// ---------- autostart ----------
+
+#[tauri::command]
+pub fn get_autostart() -> CmdResult<crate::tracker::autostart::Status> {
+    crate::tracker::autostart::status().map_err(err)
+}
+
+#[tauri::command]
+pub fn set_autostart(enabled: bool) -> CmdResult<crate::tracker::autostart::Status> {
+    crate::tracker::autostart::set(enabled).map_err(err)?;
+    crate::tracker::autostart::status().map_err(err)
 }

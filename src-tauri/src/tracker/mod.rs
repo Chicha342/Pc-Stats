@@ -2,6 +2,7 @@
 //! feeds the sessionizer and writes sessions to SQLite.
 
 pub mod alerts;
+pub mod autostart;
 pub mod games;
 pub mod icon;
 #[cfg(target_os = "windows")]

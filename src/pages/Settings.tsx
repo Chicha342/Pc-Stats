@@ -8,6 +8,8 @@ import { Toggle } from "../components/Toggle";
 import { useUi, type Lang, type ThemeMode } from "../store/ui";
 import { useExtensionStatus, useRegenerateDemo, useRegenerateToken, useSettings, useUpdateSettings } from "../hooks/useData";
 import { api } from "../lib/api";
+import { isTauri } from "../lib/tauri";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Settings as S } from "../lib/api";
 import { DataTools } from "../components/DataTools";
 import { CategoryEditor } from "../components/CategoryEditor";
@@ -24,6 +26,23 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
+function AutostartRow() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["autostart"], queryFn: api.autostart, enabled: isTauri() });
+  if (!data) return null;
+  const hint = data.devBuild ? t("settings.autostartDev") : data.otherPath ? t("settings.autostartOther") : t("settings.autostartHint");
+  return (
+    <Row label={t("settings.autostart")} hint={hint}>
+      <Toggle
+        label={t("settings.autostart")}
+        checked={data.enabled}
+        onChange={(v) => void api.setAutostart(v).then((st) => qc.setQueryData(["autostart"], st))}
+      />
+    </Row>
+  );
+}
+
 function TrackingSection() {
   const { t } = useTranslation();
   const { data } = useSettings();
@@ -36,6 +55,7 @@ function TrackingSection() {
       <div className="mb-2 flex items-center gap-2 text-[17px] font-semibold">
         <Activity size={18} className="text-[var(--accent)]" /> {t("settings.tracking")}
       </div>
+      <AutostartRow />
       <Row label={t("settings.paused")} hint={t("settings.pausedHint")}>
         <Toggle label={t("settings.paused")} checked={data.paused} onChange={(v) => set({ paused: v })} />
       </Row>

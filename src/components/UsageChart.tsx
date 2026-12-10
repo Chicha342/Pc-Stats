@@ -1,3 +1,4 @@
+import { useEntryAnimation } from "../hooks/useEntryAnimation";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTranslation } from "react-i18next";
 import { durationTicks, formatDuration, formatShort } from "../lib/format";
@@ -20,6 +21,7 @@ function DayTooltip({ active, payload }: { active?: boolean; payload?: { payload
 /** Time per day. Bars for up to ~5 weeks, a smooth area for longer ranges. */
 export function UsageChart({ data, color = "var(--accent)", height = 220 }: { data: DayPoint[]; color?: string; height?: number }) {
   const { i18n } = useTranslation();
+  const entry = useEntryAnimation();
   const long = data.length > 35;
   const fmtTick = (key: string) => {
     const d = parseDay(key);
@@ -70,12 +72,12 @@ export function UsageChart({ data, color = "var(--accent)", height = 220 }: { da
         {long ? (
           <AreaChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: -8 }}>
             {common}
-            <Area type="monotone" dataKey="ms" stroke={color} strokeWidth={2} fill={`url(#${gid})`} animationDuration={800} />
+            <Area type="monotone" dataKey="ms" stroke={color} strokeWidth={2} fill={`url(#${gid})`} animationDuration={800} isAnimationActive={entry} />
           </AreaChart>
         ) : (
           <BarChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: -8 }}>
             {common}
-            <Bar dataKey="ms" fill={`url(#${gid})`} radius={[6, 6, 2, 2]} maxBarSize={42} animationDuration={700} />
+            <Bar dataKey="ms" fill={`url(#${gid})`} radius={[6, 6, 2, 2]} maxBarSize={42} animationDuration={700} isAnimationActive={entry} />
           </BarChart>
         )}
       </ResponsiveContainer>

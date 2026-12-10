@@ -40,4 +40,38 @@ export function useAppearance() {
   useEffect(() => {
     document.documentElement.classList.toggle("reduce-transparency", reduceTransparency);
   }, [reduceTransparency]);
+
+  // Pause decorative animation while nobody is looking: window unfocused/hidden or
+  // no input for 20 s. Moving blobs make every glass panel re-blur each frame.
+  useEffect(() => {
+    let idle = false;
+    let timer = 0;
+    const root = document.documentElement;
+    const update = () => root.classList.toggle("inactive", idle || document.hidden || !document.hasFocus());
+    const poke = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        idle = true;
+        update();
+      }, 20_000);
+      if (idle) {
+        idle = false;
+        update();
+      }
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
+    events.forEach((e) => window.addEventListener(e, poke, { passive: true }));
+    window.addEventListener("focus", update);
+    window.addEventListener("blur", update);
+    document.addEventListener("visibilitychange", update);
+    poke();
+    update();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, poke));
+      window.removeEventListener("focus", update);
+      window.removeEventListener("blur", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
 }

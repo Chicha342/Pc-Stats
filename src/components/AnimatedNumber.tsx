@@ -11,6 +11,12 @@ export function AnimatedNumber({ value, format = (v) => Math.round(v).toString()
       mv.set(value);
       return;
     }
+    // Small live updates (every few seconds) just set the value; only real changes spring.
+    const prev = mv.get();
+    if (prev > 0 && Math.abs(value - prev) <= Math.max(1, Math.abs(prev) * 0.05)) {
+      mv.set(value);
+      return;
+    }
     const c = animate(mv, value, { type: "spring", stiffness: 70, damping: 20 });
     return () => c.stop();
   }, [value, reduce, mv]);

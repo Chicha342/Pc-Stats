@@ -25,6 +25,29 @@ use commands::AppState;
 struct MusicThread(Mutex<Option<std::thread::JoinHandle<()>>>);
 struct AlertsThread(Mutex<Option<std::thread::JoinHandle<()>>>);
 
+/// Release builds start with Windows by default (once; the user can turn it off),
+/// and follow the app if it was reinstalled to another folder.
+fn setup_autostart(conn: &rusqlite::Connection, s: &mut settings::Settings) {
+    use tracker::autostart;
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let result = if !s.autostart_initialized {
+        s.autostart_initialized = true;
+        let _ = settings::save(conn, s);
+        autostart::set(true)
+    } else {
+        match autostart::status() {
+            Ok(st) if st.enabled && st.other_path => autostart::set(true),
+            Ok(_) => Ok(()),
+            Err(e) => Err(e),
+        }
+    };
+    if let Err(e) = result {
+        log::error!("autostart: {e:#}");
+    }
+}
+
 pub fn run() {
     let mut tracker_handle: Option<std::thread::JoinHandle<()>> = None;
 
@@ -108,6 +131,8 @@ pub fn run() {
             commands::update_category,
             commands::create_category,
             commands::delete_category,
+            commands::get_autostart,
+            commands::set_autostart,
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -124,6 +149,7 @@ pub fn run() {
                 s.extension_token = bridge::new_token();
                 settings::save(&conn, &s)?;
             }
+            setup_autostart(&conn, &mut s);
             let shared = Arc::new(tracker::Shared::new(s.clone()));
             let state = AppState {
                 real: Mutex::new(conn),

@@ -154,6 +154,7 @@ export interface Settings {
   notifications: boolean;
   language: string;
   autoBackup: boolean;
+  autostartInitialized: boolean;
 }
 
 export interface GameRow {
@@ -363,7 +364,15 @@ export interface Productivity {
   daily: { day: string; score: number | null }[];
 }
 
+export interface AutostartStatus {
+  enabled: boolean;
+  otherPath: boolean;
+  devBuild: boolean;
+}
+
 export const api = {
+  autostart: () => invoke<AutostartStatus>("get_autostart"),
+  setAutostart: (enabled: boolean) => invoke<AutostartStatus>("set_autostart", { enabled }),
   exportJson: () => invoke<string | null>("export_json"),
   exportCsv: () => invoke<string | null>("export_csv"),
   importJson: () => invoke<ImportStats | null>("import_json"),

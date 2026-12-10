@@ -100,7 +100,11 @@
     "musicBrowsersHint": "YouTube, YouTube Music, SoundCloud in a browser. Videos may be counted too",
     "notifications": "Goal and limit notifications",
     "notificationsHint": "A Windows notification at 80% and 100% of a limit and when a goal is reached",
-    "notificationsTest": "Test"
+    "notificationsTest": "Test",
+    "autostart": "Start with Windows",
+    "autostartHint": "Starts minimized to the tray so time is counted from sign-in",
+    "autostartDev": "This is a development build — it is what will start when you sign in to Windows",
+    "autostartOther": "Another copy of PC Stats is registered; turn this on again to start this one"
   },
   "units": {
     "h": "h",

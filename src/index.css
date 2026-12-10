@@ -212,6 +212,22 @@ html:not(.tauri) body {
   * { scroll-behavior: auto !important; }
 }
 html.reduce-motion .blob { animation: none !important; }
+/* Moving blobs make every glass panel re-blur each frame: only animate while the window is focused. */
+html.inactive .blob,
+html.inactive .animate-pulse,
+html.inactive .eq-bar { animation-play-state: paused; }
+
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.35); }
+  25% { transform: scaleY(1); }
+  50% { transform: scaleY(0.5); }
+  75% { transform: scaleY(0.85); }
+}
+.eq-bar { animation: eq 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar, .animate-pulse { animation: none !important; }
+}
+html.reduce-motion .eq-bar { animation: none !important; }
 
 @media (prefers-reduced-transparency: reduce) {
   .glass {
