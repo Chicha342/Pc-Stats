@@ -29,6 +29,8 @@ pub enum Route {
     Preflight,
     Ping,
     Spans,
+    /// Domains of tabs playing sound right now (for telling music from video).
+    Audio,
 }
 
 /// Validate method, path, host, origin and token. `Err(status)` on refusal.
@@ -53,6 +55,7 @@ pub fn check(method: &str, path: &str, host: Option<&str>, origin: Option<&str>,
     match (method, path) {
         ("GET", "/v1/ping") => Ok(Route::Ping),
         ("POST", "/v1/spans") => Ok(Route::Spans),
+        ("POST", "/v1/audio") => Ok(Route::Audio),
         _ => Err(404),
     }
 }
@@ -65,6 +68,11 @@ pub fn new_token() -> String {
     let mut b = [0u8; 24];
     getrandom::fill(&mut b).expect("OS RNG unavailable");
     b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+#[derive(Deserialize)]
+struct AudioBody {
+    domains: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -129,6 +137,22 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>, on_data: impl Fn() + Send + 
                     let paused = shared.settings.read().unwrap().paused;
                     let body = format!(r#"{{"ok":true,"app":"pc-stats","version":"{}","paused":{paused}}}"#, env!("CARGO_PKG_VERSION"));
                     respond(req, 200, body, origin)
+                }
+                Ok(Route::Audio) => {
+                    let mut buf = Vec::new();
+                    let read = req.as_reader().take(16 * 1024 + 1).read_to_end(&mut buf);
+                    match serde_json::from_slice::<AudioBody>(&buf) {
+                        Ok(body) if read.is_ok() && buf.len() <= 16 * 1024 => {
+                            if body.domains.iter().take(50).any(|d| crate::core::music::is_music_site(d)) {
+                                shared.music_site_at.store(now, Ordering::Relaxed);
+                            } else {
+                                shared.music_site_at.store(0, Ordering::Relaxed);
+                            }
+                            shared.ext.lock().unwrap().last_seen = now;
+                            respond(req, 200, r#"{"ok":true}"#.into(), origin)
+                        }
+                        _ => respond(req, 400, r#"{"ok":false}"#.into(), origin),
+                    }
                 }
                 Ok(Route::Spans) => {
                     let mut buf = Vec::new();

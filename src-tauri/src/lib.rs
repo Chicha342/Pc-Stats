@@ -170,6 +170,13 @@ pub fn run() {
             update::cleanup_old();
             let dir = app.path().app_data_dir()?;
             let db_path = dir.join("pcstats.sqlite");
+            // Keep an already unpacked extension current after an update (the browser
+            // picks it up on its next reload of the extension).
+            if dir.join("extension").is_dir() {
+                if let Err(e) = commands::write_extension(&dir.join("extension")) {
+                    log::warn!("extension refresh: {e}");
+                }
+            }
             let backup_dir = dir.join("backups");
             match db::data::apply_pending_restore(&db_path) {
                 Ok(true) => log::info!("restored database from backup"),

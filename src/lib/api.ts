@@ -160,6 +160,8 @@ export interface Settings {
   autostartInitialized: boolean;
   /** Check GitHub for a newer version at start and once a day. */
   checkUpdates: boolean;
+  /** Idle time stays in the app time; AFK is still shown separately. */
+  afkKeepsTime: boolean;
 }
 
 export interface GameRow {

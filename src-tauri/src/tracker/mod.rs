@@ -37,6 +37,8 @@ pub struct Shared {
     pub ext: Mutex<ExtStatus>,
     /// What is playing now (set by the music thread).
     pub music: Mutex<Option<crate::db::music::NowPlaying>>,
+    /// When the browser extension last reported a music site playing sound (ms).
+    pub music_site_at: std::sync::atomic::AtomicI64,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -56,6 +58,7 @@ impl Shared {
             stop: AtomicBool::new(false),
             ext: Mutex::new(ExtStatus::default()),
             music: Mutex::new(None),
+            music_site_at: std::sync::atomic::AtomicI64::new(0),
         }
     }
 }
@@ -328,12 +331,14 @@ impl Tracker {
             title,
             idle_ms: idle,
             locked,
-            keep_alive: settings.keep_active_fullscreen && fullscreen,
+            keep_alive: (settings.keep_active_fullscreen && fullscreen) || settings.afk_keeps_time,
         };
         let events = self.sz.feed(&sample);
         self.apply(events, settings.track_titles)?;
 
-        let afk = !settings.paused && !locked && !sample.keep_alive && idle >= self.sz.cfg.afk_ms;
+        // "Away from PC" is recorded even when idle time is kept in the app.
+        let fullscreen_keep = settings.keep_active_fullscreen && fullscreen;
+        let afk = !settings.paused && !locked && !fullscreen_keep && idle >= self.sz.cfg.afk_ms;
         self.track_afk(afk, locked, now, idle)?;
         if self.ticks % BG_EVERY == 0 {
             self.track_background(now, settings.paused)?;

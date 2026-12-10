@@ -204,6 +204,50 @@ pub fn source_name(aumid: &str) -> String {
     base.trim_end_matches(".exe").trim_end_matches(".EXE").to_string()
 }
 
+/// Desktop players and music services that only play music.
+const MUSIC_APPS: [&str; 24] = [
+    "spotify", "aimp", "foobar2000", "musicbee", "winamp", "itunes", "applemusic", "deezer", "tidal",
+    "yandex.music", "yandexmusic", "ru.yandex.desktop.music", "amazonmusic", "zunemusic", "mediamonkey",
+    "dopamine", "clementine", "strawberry", "audacious", "soundcloud", "youtube-music", "youtubemusic", "cider", "vk.music",
+];
+
+/// Sites whose sound is music (matched as the host or a subdomain of it).
+const MUSIC_SITES: [&str; 14] = [
+    "music.youtube.com", "soundcloud.com", "open.spotify.com", "deezer.com", "tidal.com", "music.apple.com",
+    "bandcamp.com", "mixcloud.com", "zvuk.com", "music.vk.com", "music.mts.ru", "pandora.com", "boom.ru", "audiomack.com",
+];
+
+pub fn is_music_app(aumid: &str) -> bool {
+    let a = aumid.to_ascii_lowercase();
+    MUSIC_APPS.iter().any(|k| a.contains(k))
+}
+
+pub fn is_music_site(host: &str) -> bool {
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    let h = h.split(':').next().unwrap_or("");
+    // Yandex Music lives on music.yandex.ru / .com / .by / .kz ...
+    if h.starts_with("music.yandex.") {
+        return true;
+    }
+    MUSIC_SITES.iter().any(|d| h == *d || h.ends_with(&format!(".{d}")))
+}
+
+/// Whether a media session counts as music.
+/// - Music apps (Spotify, AIMP, ...) always do; other desktop apps (video players,
+///   messengers, games) never do.
+/// - Browsers do when the extension saw a music site playing sound recently, or,
+///   without that, when the track has both an artist and an album (YouTube Music,
+///   Yandex Music set an album; ordinary YouTube videos do not).
+pub fn counts_as_music(source: &str, artist: &str, album: &str, music_site_playing: bool) -> bool {
+    if is_music_app(source) {
+        return true;
+    }
+    if is_browser_source(source) {
+        return music_site_playing || (!artist.trim().is_empty() && !album.trim().is_empty());
+    }
+    false
+}
+
 pub fn is_browser_source(aumid: &str) -> bool {
     let a = aumid.to_ascii_lowercase();
     ["chrome", "msedge", "firefox", "308046b0af4a39cb", "opera", "yandex", "brave", "vivaldi", "browser"]
@@ -214,6 +258,21 @@ pub fn is_browser_source(aumid: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_music_counts() {
+        assert!(counts_as_music("Spotify.exe", "", "", false));
+        assert!(counts_as_music("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "A", "", false));
+        assert!(counts_as_music("ru.yandex.desktop.music", "A", "B", false));
+        assert!(!counts_as_music("VideoLAN.VLC", "A", "B", true));
+        assert!(!counts_as_music("Telegram.TelegramDesktop", "A", "B", true));
+        // Browser: YouTube video (channel, no album) vs YouTube Music (album) vs a music site playing.
+        assert!(!counts_as_music("Chrome", "Some Channel", "", false));
+        assert!(counts_as_music("MSEdge", "Artist", "Album", false));
+        assert!(counts_as_music("308046B0AF4A39CB", "Artist", "", true));
+        assert!(is_music_site("music.youtube.com") && is_music_site("m.soundcloud.com") && is_music_site("music.yandex.ru"));
+        assert!(!is_music_site("www.youtube.com") && !is_music_site("notsoundcloud.com") && !is_music_site("vk.com"));
+    }
 
     fn obs(title: &str, playing: bool) -> Option<Observed> {
         Some(Observed {

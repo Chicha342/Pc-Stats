@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0005_music.sql"),
     include_str!("migrations/0006_goals.sql"),
     include_str!("migrations/0007_background_afk.sql"),
+    include_str!("migrations/0008_merge_app_versions.sql"),
 ];
 
 /// Schema version this build creates (number of migrations).

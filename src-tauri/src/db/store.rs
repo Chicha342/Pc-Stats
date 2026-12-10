@@ -6,7 +6,28 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 use crate::core::{categories, time};
 
-/// Find or create the app row for an executable path.
+/// Display names that unrelated programs share; for these the exe name must match too.
+/// Keep in sync with migration 0008.
+const GENERIC_NAMES: [&str; 16] = [
+    "electron", "python", "pythonw", "java(tm) platform se binary", "openjdk platform binary",
+    "node.js javascript runtime", "node.js", "nw.js", "chromium", "microsoft edge webview2",
+    "windows command processor", "console window host", "com surrogate", "runtime broker",
+    "application frame host", "host process for windows services",
+];
+
+/// Key that identifies one program across versions and paths.
+pub fn merge_key(display_name: &str, exe_name: &str) -> String {
+    let d = display_name.trim().to_ascii_lowercase();
+    if d.is_empty() || GENERIC_NAMES.contains(&d.as_str()) {
+        format!("{d}|{}", exe_name.to_ascii_lowercase())
+    } else {
+        d
+    }
+}
+
+/// Find or create the app row for an executable path. A new path of a program
+/// already known (new version folder, renamed exe) joins that program's row,
+/// which then points at the new path.
 pub fn ensure_app(conn: &Connection, exe_path: &str, display_name: impl FnOnce() -> String, now: i64) -> Result<i64> {
     if let Some(id) = conn
         .query_row("SELECT id FROM apps WHERE exe_path = ?1", [exe_path], |r| r.get::<_, i64>(0))
@@ -16,11 +37,30 @@ pub fn ensure_app(conn: &Connection, exe_path: &str, display_name: impl FnOnce()
         return Ok(id);
     }
     let exe_name = exe_path.rsplit(['\\', '/']).next().unwrap_or(exe_path).to_string();
+    let name = display_name();
+    let key = merge_key(&name, &exe_name);
+    let same = {
+        let mut st = conn.prepare_cached("SELECT id, display_name, exe_name FROM apps ORDER BY id")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+        let mut found = None;
+        for row in rows {
+            let (id, d, e) = row?;
+            if merge_key(&d, &e) == key {
+                found = Some(id);
+                break;
+            }
+        }
+        found
+    };
+    if let Some(id) = same {
+        conn.execute("UPDATE apps SET exe_path = ?2, exe_name = ?3, last_seen = ?4 WHERE id = ?1", params![id, exe_path, exe_name, now])?;
+        return Ok(id);
+    }
     let category_key = categories::guess(&exe_name);
     conn.execute(
         "INSERT INTO apps (exe_path, exe_name, display_name, category_id, first_seen, last_seen)
          VALUES (?1, ?2, ?3, (SELECT id FROM categories WHERE key = ?4), ?5, ?5)",
-        params![exe_path, exe_name, display_name(), category_key, now],
+        params![exe_path, exe_name, name, category_key, now],
     )?;
     Ok(conn.last_insert_rowid())
 }
@@ -203,6 +243,68 @@ pub fn set_icon(conn: &Connection, app_id: i64, png: Option<&[u8]>) -> Result<()
 mod tests {
     use super::*;
     use chrono::FixedOffset;
+
+    #[test]
+    fn new_version_path_joins_the_same_app() {
+        let c = crate::db::open_in_memory().unwrap();
+        let old = r"C:\Program Files\WindowsApps\Claude_1.0_x64\app\claude.exe";
+        let new = r"C:\Program Files\WindowsApps\Claude_1.1_x64\app\claude.exe";
+        let a = ensure_app(&c, old, || "Claude".into(), 1).unwrap();
+        let b = ensure_app(&c, new, || "Claude".into(), 2).unwrap();
+        assert_eq!(a, b);
+        let path: String = c.query_row("SELECT exe_path FROM apps WHERE id = ?1", [a], |r| r.get(0)).unwrap();
+        assert_eq!(path, new);
+        // Renamed exe of the same program.
+        assert_eq!(ensure_app(&c, r"D:\x\PC Stats 1.0.1.exe", || "PC Stats".into(), 3).unwrap(), ensure_app(&c, r"D:\x\PC Stats 1.0.2.exe", || "PC Stats".into(), 4).unwrap());
+        // Generic names stay apart unless the exe name matches.
+        let e1 = ensure_app(&c, r"C:\a\foo.exe", || "Electron".into(), 5).unwrap();
+        let e2 = ensure_app(&c, r"C:\b\bar.exe", || "Electron".into(), 6).unwrap();
+        let e3 = ensure_app(&c, r"C:\c\foo.exe", || "Electron".into(), 7).unwrap();
+        assert_ne!(e1, e2);
+        assert_eq!(e1, e3);
+    }
+
+    #[test]
+    fn migration_merges_existing_duplicates() {
+        let c = crate::db::open_in_memory().unwrap();
+        let ins = |path: &str, exe: &str, name: &str, seen: i64| {
+            c.execute(
+                "INSERT INTO apps (exe_path, exe_name, display_name, first_seen, last_seen) VALUES (?1, ?2, ?3, ?4, ?4)",
+                params![path, exe, name, seen],
+            )
+            .unwrap();
+            c.last_insert_rowid()
+        };
+        let a = ins(r"C:\v1\claude.exe", "claude.exe", "Claude", 10);
+        let b = ins(r"C:\v2\claude.exe", "claude.exe", "Claude", 20);
+        let other = ins(r"C:\x\foo.exe", "foo.exe", "Foo", 5);
+        c.execute("UPDATE apps SET alias = 'My Claude', track_background = 1 WHERE id = ?1", [b]).unwrap();
+        for (app, s, e) in [(a, 0, 1000), (b, 2000, 5000)] {
+            c.execute("INSERT INTO sessions (app_id, start_ms, end_ms, closed) VALUES (?1, ?2, ?3, 1)", params![app, s, e]).unwrap();
+        }
+        c.execute("INSERT INTO daily_app (day, app_id, ms, sessions, longest_ms) VALUES ('2026-03-01', ?1, 1000, 1, 1000), ('2026-03-01', ?2, 3000, 1, 3000), ('2026-03-02', ?2, 7, 1, 7)", params![a, b]).unwrap();
+        c.execute("INSERT INTO goals (kind, scope, target_id, minutes, created_ms) VALUES ('limit', 'app', ?1, 30, 0)", [b]).unwrap();
+
+        c.execute_batch(include_str!("migrations/0008_merge_app_versions.sql")).unwrap();
+
+        let n: i64 = c.query_row("SELECT COUNT(*) FROM apps", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 2);
+        let (path, alias, bg): (String, Option<String>, i64) = c
+            .query_row("SELECT exe_path, alias, track_background FROM apps WHERE id = ?1", [a], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap();
+        assert_eq!((path.as_str(), alias.as_deref(), bg), (r"C:\v2\claude.exe", Some("My Claude"), 1));
+        let sessions: i64 = c.query_row("SELECT COUNT(*) FROM sessions WHERE app_id = ?1", [a], |r| r.get(0)).unwrap();
+        assert_eq!(sessions, 2);
+        let (ms, cnt, longest): (i64, i64, i64) = c
+            .query_row("SELECT ms, sessions, longest_ms FROM daily_app WHERE day = '2026-03-01' AND app_id = ?1", [a], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap();
+        assert_eq!((ms, cnt, longest), (4000, 2, 3000));
+        assert_eq!(day_ms(&c, "2026-03-02"), 7);
+        let goal: i64 = c.query_row("SELECT target_id FROM goals", [], |r| r.get(0)).unwrap();
+        assert_eq!(goal, a);
+        let foo: i64 = c.query_row("SELECT COUNT(*) FROM apps WHERE id = ?1", [other], |r| r.get(0)).unwrap();
+        assert_eq!(foo, 1);
+    }
 
     fn tz() -> FixedOffset {
         FixedOffset::east_opt(2 * 3600).unwrap()

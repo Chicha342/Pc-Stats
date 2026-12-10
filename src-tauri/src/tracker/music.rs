@@ -62,7 +62,9 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>, on_data: impl Fn() + Send + 
                         retry_at = now + 60_000;
                     }
                 }
-                media.as_ref().and_then(|m| m.sample(settings.music_browsers))
+                // The extension reports audible tabs every ~30 s and on every change.
+                let site = now - shared.music_site_at.load(Ordering::Relaxed) < 75_000;
+                media.as_ref().and_then(|m| m.sample(settings.music_browsers, site))
             } else {
                 None
             };

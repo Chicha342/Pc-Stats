@@ -102,7 +102,7 @@
     "music": "Music",
     "musicHint": "What plays in Spotify, browsers and players (via Windows media controls)",
     "musicBrowsers": "Music from browsers",
-    "musicBrowsersHint": "YouTube, YouTube Music, SoundCloud in a browser. Videos may be counted too",
+    "musicBrowsersHint": "YouTube Music, SoundCloud, Yandex Music and other music sites. Regular videos don't count.",
     "notifications": "Goal and limit notifications",
     "notificationsHint": "A Windows notification at 80% and 100% of a limit and when a goal is reached",
     "notificationsTest": "Test",
@@ -137,7 +137,9 @@
     "updatesWhatsNew": "What's new",
     "updatesAuto": "Check for updates automatically",
     "updatesAutoHint": "At start and once a day. When a new version is out, an Update button appears in the menu.",
-    "mb": "MB"
+    "mb": "MB",
+    "afkKeepsTime": "Don't subtract AFK",
+    "afkKeepsTimeHint": "Idle time stays in app time. \"Away from PC\" still shows how much of it there was."
   },
   "units": {
     "h": "h",

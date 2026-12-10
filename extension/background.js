@@ -3,6 +3,8 @@
 // Tracks which site (domain only) is in the active tab of the focused browser
 // window while the user is active, and sends time spans to the PC Stats app on
 // 127.0.0.1. Incognito windows are never tracked. Nothing goes to the internet.
+// It also tells the app which domains are playing sound right now, so the app can
+// count music from music sites (YouTube Music, SoundCloud...) and skip videos.
 
 const API = "http://127.0.0.1:47821";
 const IDLE_SECS = 120; // no input this long → stop counting (unless the tab plays audio)
@@ -109,6 +111,23 @@ async function flush() {
   await setStatus(body.paused ? "paused" : "ok", { browser: BROWSER });
 }
 
+/** Domains of tabs playing sound; the app uses it to tell music sites from videos. */
+async function reportAudio() {
+  const { token = "" } = await chrome.storage.local.get("token");
+  if (!token) return;
+  const tabs = await chrome.tabs.query({ audible: true }).catch(() => []);
+  const domains = [...new Set(tabs.filter((t) => !t.incognito).map((t) => domainOf(t.url || "")).filter(Boolean))];
+  try {
+    await fetch(`${API}/v1/audio`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ domains }),
+    });
+  } catch {
+    // app not running
+  }
+}
+
 async function ensureAlarm() {
   if (!(await chrome.alarms.get("tick"))) chrome.alarms.create("tick", { periodInMinutes: 0.5 });
   chrome.idle.setDetectionInterval(IDLE_SECS);
@@ -117,10 +136,12 @@ async function ensureAlarm() {
 chrome.tabs.onActivated.addListener(() => run(refresh));
 chrome.tabs.onUpdated.addListener((_id, change, tab) => {
   if (tab.active && (change.url || change.audible !== undefined)) run(refresh);
+  if (change.audible !== undefined || (tab.audible && change.url)) run(reportAudio);
 });
+chrome.tabs.onRemoved.addListener(() => run(reportAudio));
 chrome.windows.onFocusChanged.addListener(() => run(refresh));
 chrome.idle.onStateChanged.addListener(() => run(refresh));
-chrome.alarms.onAlarm.addListener(() => run(() => refresh({ chunk: true }).then(flush)));
+chrome.alarms.onAlarm.addListener(() => run(() => refresh({ chunk: true }).then(flush).then(reportAudio)));
 chrome.runtime.onStartup.addListener(() => run(ensureAlarm));
 chrome.runtime.onInstalled.addListener(() => run(ensureAlarm));
 chrome.storage.onChanged.addListener((changes, area) => {

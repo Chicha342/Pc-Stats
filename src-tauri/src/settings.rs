@@ -34,11 +34,14 @@ pub struct Settings {
     pub autostart_initialized: bool,
     /// Ask GitHub for a newer release at start and once a day (only the version, nothing is sent).
     pub check_updates: bool,
+    /// Idle time stays in the app's time (sessions are not cut at the AFK
+    /// threshold); AFK periods are still recorded for "away from PC".
+    pub afk_keeps_time: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { afk_threshold_secs: 180, paused: false, track_titles: true, keep_active_fullscreen: true, extra_stats: true, demo_mode: false, track_music: true, music_browsers: true, extension_token: String::new(), notifications: true, language: "ru".into(), auto_backup: true, autostart_initialized: false, check_updates: true }
+        Self { afk_threshold_secs: 180, paused: false, track_titles: true, keep_active_fullscreen: true, extra_stats: true, demo_mode: false, track_music: true, music_browsers: true, extension_token: String::new(), notifications: true, language: "ru".into(), auto_backup: true, autostart_initialized: false, check_updates: true, afk_keeps_time: false }
     }
 }
 

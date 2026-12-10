@@ -246,18 +246,24 @@ const EXTENSION_FILES: &[(&str, &[u8])] = &[
     ("icons/icon-128.png", include_bytes!("../../extension/icons/icon-128.png")),
 ];
 
+/// Writes the bundled extension files into `dir`.
+pub fn write_extension(dir: &std::path::Path) -> std::io::Result<()> {
+    for (name, bytes) in EXTENSION_FILES {
+        let path = dir.join(name);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&path, bytes)?;
+    }
+    Ok(())
+}
+
 /// Unpack the extension next to the database (refreshing it on every call, so app
 /// updates also update the extension) and open the folder to "Load unpacked" it.
 #[tauri::command]
 pub fn open_extension_folder(state: State<'_, AppState>) -> CmdResult<String> {
     let dir = state.db_path.parent().ok_or_else(|| "no data dir".to_string())?.join("extension");
-    for (name, bytes) in EXTENSION_FILES {
-        let path = dir.join(name);
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(err)?;
-        }
-        std::fs::write(&path, bytes).map_err(err)?;
-    }
+    write_extension(&dir).map_err(err)?;
     let shown = dir.to_string_lossy().to_string();
     std::process::Command::new("explorer").arg(&shown).spawn().map_err(err)?;
     Ok(shown)

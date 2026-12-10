@@ -11,7 +11,7 @@ use windows::Media::Control::{
 use windows::Media::MediaPlaybackType;
 use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
 
-use crate::core::music::{is_browser_source, Observed, TrackKey};
+use crate::core::music::{counts_as_music, is_browser_source, is_music_app, Observed, TrackKey};
 
 pub struct Media {
     mgr: Manager,
@@ -35,11 +35,15 @@ impl Media {
 
     /// The session to track: a playing one (the system's current first),
     /// otherwise the current one even if paused.
-    pub fn sample(&self, allow_browsers: bool) -> Option<Sample> {
+    pub fn sample(&self, allow_browsers: bool, music_site_playing: bool) -> Option<Sample> {
         let current = self.mgr.GetCurrentSession().ok();
         let sessions = self.mgr.GetSessions().ok()?;
+        // Only music players, plus browsers when allowed (checked again per track below).
         let allowed = |s: &Session| {
-            s.SourceAppUserModelId().is_ok_and(|id| allow_browsers || !is_browser_source(&id.to_string()))
+            s.SourceAppUserModelId().is_ok_and(|id| {
+                let id = id.to_string();
+                is_music_app(&id) || (allow_browsers && is_browser_source(&id))
+            })
         };
         let chosen = current
             .clone()
@@ -58,6 +62,9 @@ impl Media {
         }
         let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
         let album = props.AlbumTitle().map(|s| s.to_string()).unwrap_or_default();
+        if !counts_as_music(&source, &artist, &album, music_site_playing) {
+            return None;
+        }
         let duration_ms = chosen
             .GetTimelineProperties()
             .and_then(|t| t.EndTime())
@@ -107,7 +114,7 @@ mod tests {
             let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
         }
         let m = super::Media::new().expect("GSMTC manager");
-        match m.sample(true) {
+        match m.sample(true, true) {
             Some(s) => {
                 let cover = s.thumb.as_ref().and_then(super::read_thumb).map(|(b, m)| format!("{} bytes {m}", b.len()));
                 eprintln!("PLAYING={} {:?} src={} dur={:?} cover={cover:?}", s.obs.playing, s.obs.key, s.obs.source, s.obs.duration_ms);

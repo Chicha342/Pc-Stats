@@ -189,6 +189,9 @@ function TrackingSection() {
           <AfkMinutesInput secs={data.afkThresholdSecs} onSave={(secs) => set({ afkThresholdSecs: secs })} />
         </Row>
       )}
+      <Row label={t("settings.afkKeepsTime")} hint={t("settings.afkKeepsTimeHint")}>
+        <Toggle label={t("settings.afkKeepsTime")} checked={data.afkKeepsTime} onChange={(v) => set({ afkKeepsTime: v })} />
+      </Row>
       <Row label={t("settings.fullscreen")} hint={t("settings.fullscreenHint")}>
         <Toggle label={t("settings.fullscreen")} checked={data.keepActiveFullscreen} onChange={(v) => set({ keepActiveFullscreen: v })} />
       </Row>
