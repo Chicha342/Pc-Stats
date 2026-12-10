@@ -10,3 +10,4 @@ src-tauri/gen/schemas/
 *.sqlite-*
 *.tsbuildinfo
 .claude/
+/portable

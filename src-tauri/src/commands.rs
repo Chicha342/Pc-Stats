@@ -224,14 +224,30 @@ pub fn regenerate_extension_token(state: State<'_, AppState>) -> CmdResult<Strin
     Ok(s.extension_token)
 }
 
-/// Open the bundled extension folder in Explorer (to "Load unpacked" it).
+/// Browser extension files, compiled into the exe so a single portable exe is enough.
+const EXTENSION_FILES: &[(&str, &[u8])] = &[
+    ("manifest.json", include_bytes!("../../extension/manifest.json")),
+    ("background.js", include_bytes!("../../extension/background.js")),
+    ("options.html", include_bytes!("../../extension/options.html")),
+    ("options.css", include_bytes!("../../extension/options.css")),
+    ("options.js", include_bytes!("../../extension/options.js")),
+    ("icons/icon-32.png", include_bytes!("../../extension/icons/icon-32.png")),
+    ("icons/icon-128.png", include_bytes!("../../extension/icons/icon-128.png")),
+];
+
+/// Unpack the extension next to the database (refreshing it on every call, so app
+/// updates also update the extension) and open the folder to "Load unpacked" it.
 #[tauri::command]
-pub fn open_extension_folder(app: AppHandle) -> CmdResult<String> {
-    use tauri::Manager;
-    let dir = app.path().resource_dir().map_err(err)?.join("extension");
-    let dir = if dir.exists() { dir } else { PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../extension")) };
-    let dir = dir.canonicalize().map_err(err)?;
-    let shown = dir.to_string_lossy().trim_start_matches(r"\?\").to_string();
+pub fn open_extension_folder(state: State<'_, AppState>) -> CmdResult<String> {
+    let dir = state.db_path.parent().ok_or_else(|| "no data dir".to_string())?.join("extension");
+    for (name, bytes) in EXTENSION_FILES {
+        let path = dir.join(name);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(err)?;
+        }
+        std::fs::write(&path, bytes).map_err(err)?;
+    }
+    let shown = dir.to_string_lossy().to_string();
     std::process::Command::new("explorer").arg(&shown).spawn().map_err(err)?;
     Ok(shown)
 }
