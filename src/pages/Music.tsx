@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
-import { Music2, Headphones, Disc3, Mic2, ListMusic, Pause } from "lucide-react";
+import { Music2, Headphones, Disc3, Mic2, ListMusic, Pause, ChevronDown } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { PeriodPicker } from "../components/PeriodPicker";
@@ -79,6 +79,9 @@ function NowPlayingCard({ np }: { np: NowPlaying }) {
   );
 }
 
+/** Tracks shown before "Show more". */
+const TOP_TRACKS = 10;
+
 export default function Music() {
   const { t } = useTranslation();
   const period = useUi((s) => s.period);
@@ -88,6 +91,8 @@ export default function Music() {
   const sourceTotal = data?.sources.reduce((a, [, ms]) => a + ms, 0) ?? 0;
   const top = data?.tracks[0];
   const empty = data && data.tracks.length === 0;
+  const [allTracks, setAllTracks] = useState(false);
+  const tracks = data ? (allTracks ? data.tracks : data.tracks.slice(0, TOP_TRACKS)) : [];
 
   return (
     <>
@@ -146,12 +151,12 @@ export default function Music() {
             <GlassPanel className="p-5 xl:col-span-3">
               <div className="mb-2 text-[17px] font-semibold tracking-[-0.01em]">{t("music.topTracks")}</div>
               <ol>
-                {data?.tracks.slice(0, 25).map((tr, i) => (
+                {tracks.map((tr, i) => (
                   <motion.li
                     key={tr.id}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 30, delay: Math.min(i, 15) * 0.02 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 30, delay: Math.min(i % TOP_TRACKS, 15) * 0.02 }}
                     className="flex items-center gap-3 border-t border-[var(--hairline)] py-2.5 first:border-t-0"
                   >
                     <span className="w-6 text-right text-[13px] text-[var(--text-3)] tabular-nums">{i + 1}</span>
@@ -165,6 +170,15 @@ export default function Music() {
                   </motion.li>
                 ))}
               </ol>
+              {data && data.tracks.length > TOP_TRACKS && (
+                <button
+                  onClick={() => setAllTracks((v) => !v)}
+                  className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[12px] bg-[var(--control-bg)] text-[14px] font-medium text-[var(--text-2)] ring-1 ring-[var(--hairline)] transition-colors hover:text-[var(--text-1)]"
+                >
+                  {allTracks ? t("music.showLess") : t("music.showMore", { count: data.tracks.length - TOP_TRACKS })}
+                  <ChevronDown size={16} className={`transition-transform ${allTracks ? "rotate-180" : ""}`} />
+                </button>
+              )}
             </GlassPanel>
 
             <div className="flex flex-col gap-4 xl:col-span-2">

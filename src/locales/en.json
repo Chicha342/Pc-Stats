@@ -257,7 +257,9 @@
     "emptyTitle": "No music yet",
     "emptyHint": "Play a track in Spotify, a browser or another player: anything shown in the Windows volume flyout ends up here. A track counts after 30 seconds.",
     "disabled": "Music tracking is turned off in Settings.",
-    "privacy": "Only titles, artists, albums and covers are stored. Audio is never recorded."
+    "privacy": "Only titles, artists, albums and covers are stored. Audio is never recorded.",
+    "showMore": "{{count}} more",
+    "showLess": "Show less"
   },
   "reports": {
     "kind": "Period",
