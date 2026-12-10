@@ -47,7 +47,8 @@
     "soonSites": "Needs the extension (stage 5)",
     "soonMusic": "Arrives in stage 6",
     "noGames": "No games today",
-    "noSites": "No browser data"
+    "noSites": "No browser data",
+    "noMusic": "No music today"
   },
   "pages": {
     "apps": "Time by app and category",
@@ -92,7 +93,11 @@
     "generating": "Generating…",
     "regenerate": "Regenerate demo",
     "regenerateHint": "Generate fresh data up to today",
-    "regenerateBtn": "Regenerate"
+    "regenerateBtn": "Regenerate",
+    "music": "Music",
+    "musicHint": "What plays in Spotify, browsers and players (via Windows media controls)",
+    "musicBrowsers": "Music from browsers",
+    "musicBrowsersHint": "YouTube, YouTube Music, SoundCloud in a browser. Videos may be counted too"
   },
   "units": {
     "h": "h",
@@ -211,5 +216,27 @@
     "step3": "Click the PC Stats icon in the browser, paste the token and press “Save and check”.",
     "firefox": "Firefox: about:debugging → This Firefox → Load Temporary Add-on → manifest.json. A temporary add-on lasts until the browser restarts.",
     "privacy": "The extension sends only the active tab's domain and time to 127.0.0.1:{{port}}. Nothing goes to the internet."
+  },
+  "music": {
+    "nowPlaying": "Now playing",
+    "paused": "Paused",
+    "countsIn": "counts in {{s}} s",
+    "counted": "counted",
+    "total": "Time with music",
+    "plays": "Plays",
+    "playsHint": "A track counts after 30 s",
+    "tracks": "Tracks",
+    "artists": "Artists",
+    "topTrack": "Track of the period",
+    "byDay": "Music by day",
+    "topTracks": "Top tracks",
+    "topArtists": "Top artists",
+    "sources": "Players",
+    "playsN_one": "{{count}} play",
+    "playsN_other": "{{count}} plays",
+    "emptyTitle": "No music yet",
+    "emptyHint": "Play a track in Spotify, a browser or another player: anything shown in the Windows volume flyout ends up here. A track counts after 30 seconds.",
+    "disabled": "Music tracking is turned off in Settings.",
+    "privacy": "Only titles, artists, albums and covers are stored. Audio is never recorded."
   }
 }

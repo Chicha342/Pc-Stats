@@ -18,13 +18,17 @@ pub struct Settings {
     pub extra_stats: bool,
     /// Show generated demo data instead of real data (tracking continues).
     pub demo_mode: bool,
+    /// Count music from Windows media sessions.
+    pub track_music: bool,
+    /// Include media sessions of browsers (YouTube etc. may count as music).
+    pub music_browsers: bool,
     /// Secret shared with the browser extension (generated on first start).
     pub extension_token: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { afk_threshold_secs: 180, paused: false, track_titles: true, keep_active_fullscreen: true, extra_stats: true, demo_mode: false, extension_token: String::new() }
+        Self { afk_threshold_secs: 180, paused: false, track_titles: true, keep_active_fullscreen: true, extra_stats: true, demo_mode: false, track_music: true, music_browsers: true, extension_token: String::new() }
     }
 }
 

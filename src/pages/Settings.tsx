@@ -51,6 +51,14 @@ function TrackingSection() {
       <Row label={t("settings.titles")} hint={t("settings.titlesHint")}>
         <Toggle label={t("settings.titles")} checked={data.trackTitles} onChange={(v) => set({ trackTitles: v })} />
       </Row>
+      <Row label={t("settings.music")} hint={t("settings.musicHint")}>
+        <Toggle label={t("settings.music")} checked={data.trackMusic} onChange={(v) => set({ trackMusic: v })} />
+      </Row>
+      {data.trackMusic && (
+        <Row label={t("settings.musicBrowsers")} hint={t("settings.musicBrowsersHint")}>
+          <Toggle label={t("settings.musicBrowsers")} checked={data.musicBrowsers} onChange={(v) => set({ musicBrowsers: v })} />
+        </Row>
+      )}
       <Row label={t("settings.extra")} hint={t("settings.extraHint")}>
         <Toggle label={t("settings.extra")} checked={data.extraStats} onChange={(v) => set({ extraStats: v })} />
       </Row>

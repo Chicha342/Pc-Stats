@@ -21,6 +21,7 @@ export interface CategoryUsage {
 export interface Overview {
   topGame: AppUsage | null;
   topSite: { name: string; ms: number } | null;
+  topTrack: TrackRow | null;
   day: string;
   totalMs: number;
   yesterdayMs: number;
@@ -118,6 +119,8 @@ export interface Settings {
   keepActiveFullscreen: boolean;
   extraStats: boolean;
   demoMode: boolean;
+  trackMusic: boolean;
+  musicBrowsers: boolean;
   extensionToken: string;
 }
 
@@ -180,7 +183,50 @@ export interface ExtensionStatus {
   hasData: boolean;
 }
 
+export interface TrackRow {
+  id: number;
+  title: string;
+  artist: string;
+  album: string;
+  hasCover: boolean;
+  ms: number;
+  plays: number;
+}
+
+export interface ArtistRow {
+  name: string;
+  ms: number;
+  plays: number;
+  tracks: number;
+  coverTrackId: number | null;
+}
+
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  album: string;
+  source: string;
+  playing: boolean;
+  listenedMs: number;
+  trackId: number | null;
+}
+
+export interface MusicSummary {
+  totalMs: number;
+  plays: number;
+  trackCount: number;
+  artistCount: number;
+  tracks: TrackRow[];
+  artists: ArtistRow[];
+  sources: [string, number][];
+  daily: DayPoint[];
+  nowPlaying: NowPlaying | null;
+}
+
+export const coverUrl = (id: number) => `http://cover.localhost/${id}`;
+
 export const api = {
+  music: (range: DayRange) => invoke<MusicSummary>("get_music", { range }),
   sites: (range: DayRange) => invoke<SitesSummary>("get_sites", { range }),
   setSiteIgnored: (id: number, ignored: boolean) => invoke<void>("set_site_ignored", { id, ignored }),
   extensionStatus: () => invoke<ExtensionStatus>("get_extension_status"),

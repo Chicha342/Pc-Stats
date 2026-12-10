@@ -118,3 +118,13 @@ export function useRegenerateToken() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: api.regenerateToken, onSuccess: () => qc.invalidateQueries({ queryKey: ["extension"] }) });
 }
+
+export function useMusic(range: DayRange) {
+  return useQuery({
+    queryKey: ["music", range],
+    queryFn: () => api.music(range),
+    enabled,
+    refetchInterval: 2_000,
+    placeholderData: keepPreviousData,
+  });
+}

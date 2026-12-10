@@ -51,7 +51,7 @@ impl AppState {
 
     /// Make sure the demo database exists and is current (regenerated daily so "today" has data).
     pub fn ensure_demo(&self, force: bool) -> Result<()> {
-        let today = time::day_key(time::local_day(&Local, Utc::now().timestamp_millis()));
+        let today = format!("{}#{}", time::day_key(time::local_day(&Local, Utc::now().timestamp_millis())), demo::DEMO_VERSION);
         let mut guard = self.demo.lock().unwrap();
         if !force {
             if let Some(c) = guard.as_ref() {
@@ -217,4 +217,11 @@ pub fn open_extension_folder(app: AppHandle) -> CmdResult<String> {
     let shown = dir.to_string_lossy().trim_start_matches(r"\?\").to_string();
     std::process::Command::new("explorer").arg(&shown).spawn().map_err(err)?;
     Ok(shown)
+}
+
+#[tauri::command]
+pub fn get_music(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate::db::music::MusicSummary> {
+    let demo = state.shared.settings.read().unwrap().demo_mode;
+    let np = if demo { None } else { state.shared.music.lock().unwrap().clone() };
+    state.read(|c, _| crate::db::music::summary(c, &range, np))
 }

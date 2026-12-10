@@ -1,6 +1,7 @@
 //! Platform-independent logic (fully unit-tested).
 pub mod categories;
 pub mod games;
+pub mod music;
 pub mod sessionizer;
 pub mod sites;
 pub mod time;

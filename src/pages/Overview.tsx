@@ -191,7 +191,13 @@ export default function Overview() {
           hint={data?.topSite ? formatDuration(data.topSite.ms) : t("overview.noSites")}
           gradient={G.site}
         />
-        <StatCard icon={Music2} label={t("overview.trackOfDay")} value="—" hint={t("overview.soonMusic")} gradient={G.track} />
+        <StatCard
+          icon={Music2}
+          label={t("overview.trackOfDay")}
+          value={data?.topTrack?.title ?? "—"}
+          hint={data?.topTrack ? `${data.topTrack.artist || "—"} · ${t("music.playsN", { count: data.topTrack.plays })}` : t("overview.noMusic")}
+          gradient={G.track}
+        />
       </div>
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <GlassPanel className="p-5 xl:col-span-2">

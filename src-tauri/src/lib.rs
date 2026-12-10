@@ -22,6 +22,8 @@ use tauri::{Manager, RunEvent};
 
 use commands::AppState;
 
+struct MusicThread(Mutex<Option<std::thread::JoinHandle<()>>>);
+
 pub fn run() {
     let mut tracker_handle: Option<std::thread::JoinHandle<()>> = None;
 
@@ -29,6 +31,19 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main(app);
         }))
+        // Album art: http://cover.localhost/<track id>.
+        .register_uri_scheme_protocol("cover", |ctx, req| {
+            let id: Option<i64> = req.uri().path().trim_start_matches('/').parse().ok();
+            let state = ctx.app_handle().state::<AppState>();
+            match id.and_then(|id| state.read(|c, _| db::music::cover(c, id)).ok().flatten()) {
+                Some((bytes, mime)) => Response::builder()
+                    .header("Content-Type", mime)
+                    .header("Cache-Control", "max-age=86400")
+                    .body(Cow::Owned(bytes))
+                    .unwrap(),
+                None => Response::builder().status(404).header("Cache-Control", "no-store").body(Cow::Borrowed(&[][..])).unwrap(),
+            }
+        })
         // App icons: http://appicon.localhost/<app id> (PNG from the database).
         .register_uri_scheme_protocol("appicon", |ctx, req| {
             let id: Option<i64> = req.uri().path().trim_start_matches('/').parse().ok();
@@ -63,6 +78,7 @@ pub fn run() {
             commands::get_extension_status,
             commands::regenerate_extension_token,
             commands::open_extension_folder,
+            commands::get_music,
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -90,10 +106,16 @@ pub fn run() {
             let handle = tracker::spawn(db_path.clone(), shared.clone())?;
             let app_handle = app.handle().clone();
             // A busy port is not fatal: the app works, Settings shows the error.
-            let _ = bridge::spawn(db_path, shared, move || {
+            let h2 = app_handle.clone();
+            let _ = bridge::spawn(db_path.clone(), shared.clone(), move || {
                 use tauri::Emitter;
                 let _ = app_handle.emit("data-changed", ());
             });
+            let music = tracker::music::spawn(db_path, shared, move || {
+                use tauri::Emitter;
+                let _ = h2.emit("data-changed", ());
+            })?;
+            app.manage(MusicThread(Mutex::new(Some(music))));
             app.manage(Mutex::new(Some(handle)));
 
             tray::create(app.handle(), s.paused)?;
@@ -116,6 +138,10 @@ pub fn run() {
                 tracker_handle = app.state::<Mutex<Option<std::thread::JoinHandle<()>>>>().lock().unwrap().take();
             }
             if let Some(h) = tracker_handle.take() {
+                let _ = h.join();
+            }
+            // Let the music thread flush the play in progress.
+            if let Some(h) = app.state::<MusicThread>().0.lock().unwrap().take() {
                 let _ = h.join();
             }
         }

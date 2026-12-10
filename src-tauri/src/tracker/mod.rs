@@ -3,6 +3,9 @@
 
 pub mod games;
 pub mod icon;
+#[cfg(target_os = "windows")]
+pub mod media;
+pub mod music;
 pub mod win;
 
 use std::collections::HashMap;
@@ -30,6 +33,8 @@ pub struct Shared {
     pub stop: AtomicBool,
     /// Browser extension connection state (updated by the bridge thread).
     pub ext: Mutex<ExtStatus>,
+    /// What is playing now (set by the music thread).
+    pub music: Mutex<Option<crate::db::music::NowPlaying>>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -48,6 +53,7 @@ impl Shared {
             apps_dirty: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             ext: Mutex::new(ExtStatus::default()),
+            music: Mutex::new(None),
         }
     }
 }

@@ -221,9 +221,11 @@ pub fn generate<Tz: TimeZone>(conn: &mut Connection, tz: &Tz, now_ms: i64, days:
         }
     }
     demo_sites(&tx, tz, &mut rng, app_ids[BROWSER])?;
+    demo_music(&tx, &mut rng, first_ms)?;
     tx.commit()?;
     store::rebuild_aggregates(conn, tz)?;
     super::sites::rebuild_aggregates(conn, tz)?;
+    super::music::rebuild_aggregates(conn, tz)?;
     Ok(Summary { days: days as usize, sessions })
 }
 
@@ -282,6 +284,67 @@ fn demo_sites<Tz: TimeZone>(tx: &rusqlite::Transaction, _tz: &Tz, rng: &mut Rng,
     Ok(())
 }
 
+/// Invented artists and tracks (artist, album, [titles]) for the demo.
+const ARTISTS: &[(&str, &str, &[&str])] = &[
+    ("Neon Harbor", "Glass Tides", &["Glass Tides", "Afterglow Avenue", "Salt & Static", "Low Orbit", "Paper Moons"]),
+    ("Северный Ветер", "Полярная ночь", &["Полярная ночь", "Огни трассы", "Тише, чем снег", "Маяк"]),
+    ("Mira Kova", "Velvet Hours", &["Velvet Hours", "Slow Motion City", "Fever Dream", "Blue Hour"]),
+    ("The Quiet Engines", "Overdrive", &["Overdrive", "Satellites", "Rust & Chrome", "Midnight Run", "Gravity"]),
+    ("Лето в Киеве", "Тёплые дни", &["Тёплые дни", "Каштаны", "Подол", "Вечерний трамвай"]),
+    ("Lumen Drift", "Focus Loops", &["Deep Work I", "Deep Work II", "Rain on Glass", "Flow State", "Late Library"]),
+    ("Kaito Arc", "Pixel Garden", &["Pixel Garden", "Cherry Circuit", "Arcade Heart"]),
+    ("Static Bloom", "Echo Chamber", &["Echo Chamber", "Wildfire", "Hollow Sky", "Undertow"]),
+    ("Orchestra Solaris", "Epic Scores Vol. 2", &["Ascension", "The Last Stand", "Homeward", "Titan's Fall"]),
+    ("Dasha Mint", "Сладкий шум", &["Сладкий шум", "Неон", "Стерео", "Кофе в 3 утра"]),
+];
+
+/// Music under ~35% of work/study/game sessions, mostly Spotify.
+fn demo_music(tx: &rusqlite::Transaction, rng: &mut Rng, first_ms: i64) -> Result<()> {
+    let mut tracks: Vec<(i64, i64)> = Vec::new(); // (id, duration)
+    let mut weights: Vec<f64> = Vec::new();
+    for (ai, (artist, album, titles)) in ARTISTS.iter().enumerate() {
+        for (ti, title) in titles.iter().enumerate() {
+            let dur = rng.range(150, 290) * 1000;
+            tx.execute(
+                "INSERT INTO tracks (title, artist, album, duration_ms, cover_checked, first_seen) VALUES (?1, ?2, ?3, ?4, 1, ?5)",
+                params![title, artist, album, dur, first_ms],
+            )?;
+            tracks.push((tx.last_insert_rowid(), dur));
+            // A few favourite artists and a hit per album.
+            weights.push(1.0 / (ai as f64 + 1.5) * if ti == 0 { 2.5 } else { 1.0 });
+        }
+    }
+    let sessions: Vec<(i64, i64)> = {
+        let mut st = tx.prepare(
+            "SELECT s.start_ms, s.end_ms FROM sessions s JOIN apps a ON a.id = s.app_id
+             JOIN categories c ON c.id = a.category_id WHERE c.key IN ('work', 'study', 'games')",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let mut ins = tx.prepare("INSERT INTO plays (track_id, source, start_ms, end_ms, listened_ms) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+    for (s, e) in sessions {
+        if !rng.chance(0.35) {
+            continue;
+        }
+        let source = if rng.chance(0.88) { "Spotify.exe" } else { "Chrome" };
+        let mut t = s;
+        while t < e {
+            let (id, dur) = tracks[rng.weighted(&weights)];
+            // Sometimes skipped early (not a play), sometimes cut by the session end.
+            let len = if rng.chance(0.12) { rng.range(5, 25) * 1000 } else { dur }.min(e - t);
+            if len >= 30_000 {
+                ins.execute(params![id, source, t, t + len, len])?;
+            }
+            t += len + rng.range(0, 3) * 1000;
+        }
+    }
+    Ok(())
+}
+
+/// Bump when the generator changes so existing demo files are rebuilt.
+pub const DEMO_VERSION: u32 = 3;
+
 /// Fixed seed so the demo looks the same every time it is generated.
 pub const DEMO_SEED: u64 = 0x5EED_2026;
 
@@ -315,6 +378,11 @@ mod tests {
             .unwrap();
         let site_ms: i64 = c.query_row("SELECT SUM(ms) FROM daily_site", [], |r| r.get(0)).unwrap();
         assert!(site_ms > 0 && site_ms <= browser_ms, "sites {site_ms} vs browser {browser_ms}");
+        // Music: plenty of counted plays, all at least 30 s.
+        let (plays, short): (i64, i64) = c
+            .query_row("SELECT COUNT(*), SUM(listened_ms < 30000) FROM plays", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert!(plays > 2000 && short == 0, "plays {plays}, short {short}");
     }
 
     #[test]

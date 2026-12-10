@@ -35,6 +35,7 @@ pub struct AppUsage {
 pub struct Overview {
     pub top_game: Option<AppUsage>,
     pub top_site: Option<TopSite>,
+    pub top_track: Option<super::music::TrackRow>,
     pub day: String,
     pub total_ms: i64,
     pub yesterday_ms: i64,
@@ -165,9 +166,11 @@ pub fn overview<Tz: TimeZone>(conn: &Connection, tz: &Tz, now: i64, live: Option
 
     let top_game = top.iter().find(|a| a.is_game).cloned();
     let top_site = super::sites::top_site(conn, &tk)?.map(|(name, ms)| TopSite { name, ms });
+    let top_track = super::music::top_track(conn, &tk)?;
     Ok(Overview {
         top_game,
         top_site,
+        top_track,
         day: tk,
         total_ms: by_hour.iter().sum(),
         yesterday_ms: yesterday_by_hour.iter().sum(),
