@@ -281,7 +281,9 @@ pub struct Timeline {
     pub day: String,
     pub start_ms: i64,
     pub end_ms: i64,
+    /// Apps that are not games.
     pub apps: Vec<Segment>,
+    pub games: Vec<Segment>,
     pub sites: Vec<Segment>,
     pub music: Vec<Segment>,
     /// Apps tracked in the background (process running).
@@ -299,6 +301,13 @@ pub fn timeline<Tz: TimeZone>(conn: &Connection, tz: &Tz, day: &str, live: Optio
     let clip = |a: i64, b: i64| (a.max(s_ms), b.min(e_ms));
 
     let mut apps = Vec::new();
+    let mut game_ids = std::collections::HashSet::new();
+    {
+        let mut st = conn.prepare_cached("SELECT id FROM apps WHERE is_game IN (1, 2)")?;
+        for id in st.query_map([], |r| r.get::<_, i64>(0))? {
+            game_ids.insert(id?);
+        }
+    }
     {
         let mut st = conn.prepare_cached(
             "SELECT a.id, COALESCE(a.alias, a.display_name), s.title, COALESCE(c.color, '#8a93a6'), s.start_ms, s.end_ms
@@ -398,10 +407,12 @@ pub fn timeline<Tz: TimeZone>(conn: &Connection, tz: &Tz, day: &str, live: Optio
         }
         out
     }
+    let (games, apps): (Vec<Segment>, Vec<Segment>) = apps.into_iter().partition(|s| game_ids.contains(&s.id));
     Ok(Timeline {
         day: day.to_string(),
         start_ms: s_ms,
         end_ms: e_ms,
+        games: merge(games),
         apps: merge(apps),
         sites: merge(sites),
         music: merge(music),

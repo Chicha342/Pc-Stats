@@ -330,6 +330,7 @@ export interface Timeline {
   startMs: number;
   endMs: number;
   apps: Segment[];
+  games: Segment[];
   sites: Segment[];
   music: Segment[];
   background: Segment[];

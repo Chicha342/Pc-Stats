@@ -341,7 +341,8 @@
     "zoomHint": "Drag across the timeline to zoom in",
     "zoomReset": "Reset",
     "appsAll": "Show all ({{n}})",
-    "appsFewer": "Show fewer"
+    "appsFewer": "Show fewer",
+    "games": "Games"
   },
   "wrapped": {
     "intro": "Your year at the computer, in numbers. Use the arrow keys or click the edges.",

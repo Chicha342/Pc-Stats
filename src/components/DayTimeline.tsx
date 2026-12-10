@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { AppWindow, ChevronRight, Globe, Music2, Lock, MonitorDot, Coffee, ZoomOut } from "lucide-react";
+import { AppWindow, ChevronRight, Gamepad2, Globe, Music2, Lock, MonitorDot, Coffee, ZoomOut } from "lucide-react";
 import type { Segment, Timeline } from "../lib/api";
 import { formatDuration } from "../lib/format";
 import { buildBlocks, type Section } from "../lib/timelineBlocks";
@@ -117,9 +117,65 @@ function Lane({
   );
 }
 
+/** A lane that opens into one row per app (most used in the visible range first). */
+function GroupLane(props: { icon: typeof Globe; label: string; segs: Segment[]; t0: number; t1: number; buckets: number; onTip: (t: Tip | null) => void }) {
+  const { t } = useTranslation();
+  const { segs, t0, t1, buckets, onTip } = props;
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const rows = useMemo(() => {
+    const m = new Map<number, { id: number; name: string; ms: number; segs: Segment[] }>();
+    for (const s of segs) {
+      const ms = Math.min(s.end, t1) - Math.max(s.start, t0);
+      let r = m.get(s.id);
+      if (!r) m.set(s.id, (r = { id: s.id, name: s.name, ms: 0, segs: [] }));
+      r.segs.push(s);
+      if (ms > 0) r.ms += ms;
+    }
+    return [...m.values()].filter((r) => r.ms > 0).sort((a, b) => b.ms - a.ms);
+  }, [segs, t0, t1]);
+  const shown = all ? rows : rows.slice(0, APP_ROWS);
+  return (
+    <>
+      <Lane {...props} expanded={open} onToggle={() => setOpen((v) => !v)} />
+      <AnimatePresence initial={false}>
+        {open && rows.length > 0 && (
+          <motion.div
+            key="rows"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="space-y-1.5 pb-1">
+              {shown.map((a) => (
+                <Lane key={a.id} appId={a.id} label={a.name} segs={a.segs} t0={t0} t1={t1} buckets={buckets} onTip={onTip} small />
+              ))}
+              {rows.length > APP_ROWS && (
+                <div className="flex gap-3">
+                  <div className="w-28 shrink-0" />
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setAll((v) => !v)}
+                    className="cursor-pointer text-[12px] font-medium text-[var(--accent)] hover:underline"
+                  >
+                    {all ? t("calendar.appsFewer") : t("calendar.appsAll", { n: rows.length })}
+                  </button>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
 /** First and last activity of the day, padded by 15 min and rounded to quarter hours (at least 1 hour). */
 function activeWindow(data: Timeline): [number, number] | null {
-  const all = [data.apps, data.sites, data.music, data.background, data.afk].flat();
+  const all = [data.apps, data.games ?? [], data.sites, data.music, data.background, data.afk].flat();
   if (!all.length) return null;
   const q = 15 * MIN;
   let a = Math.max(data.startMs, Math.floor((Math.min(...all.map((s) => s.start)) - q - data.startMs) / q) * q + data.startMs);
@@ -139,8 +195,7 @@ export function DayTimeline({ data }: { data: Timeline }) {
   /** Range picked by dragging across the lanes; overrides `zoom`. */
   const [custom, setCustom] = useState<[number, number] | null>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
-  const [appsOpen, setAppsOpen] = useState(false);
-  const [allApps, setAllApps] = useState(false);
+
   const lanes = useRef<HTMLDivElement>(null);
   const [laneEl, setLaneEl] = useState<HTMLDivElement | null>(null);
   const [trackW, setTrackW] = useState(800);
@@ -184,21 +239,8 @@ export function DayTimeline({ data }: { data: Timeline }) {
     if ((b - a) * span < 2 * MIN) return; // a click, not a drag
     setCustom([t0 + a * span, t0 + b * span]);
   };
-  /** One row per app, most used (in the visible range) first. */
-  const perApp = useMemo(() => {
-    const m = new Map<number, { id: number; name: string; ms: number; segs: Segment[] }>();
-    for (const s of data.apps) {
-      const ms = Math.min(s.end, t1) - Math.max(s.start, t0);
-      let r = m.get(s.id);
-      if (!r) m.set(s.id, (r = { id: s.id, name: s.name, ms: 0, segs: [] }));
-      r.segs.push(s);
-      if (ms > 0) r.ms += ms;
-    }
-    return [...m.values()].filter((r) => r.ms > 0).sort((a, b) => b.ms - a.ms);
-  }, [data.apps, t0, t1]);
-  const shownApps = allApps ? perApp : perApp.slice(0, APP_ROWS);
   const locks = data.events.filter(([ts, k]) => (k === "lock" || k === "sleep") && ts >= t0 && ts <= t1);
-  const empty = !data.apps.length && !data.sites.length && !data.music.length && !data.background.length && !data.afk.length;
+  const empty = !data.apps.length && !(data.games ?? []).length && !data.sites.length && !data.music.length && !data.background.length && !data.afk.length;
 
   return (
     <div className="relative">
@@ -251,48 +293,10 @@ export function DayTimeline({ data }: { data: Timeline }) {
                 }}
               />
             )}
-            <Lane
-              icon={AppWindow}
-              label={t("calendar.apps")}
-              segs={data.apps}
-              t0={t0}
-              t1={t1}
-              buckets={buckets}
-              onTip={setTip}
-              expanded={appsOpen}
-              onToggle={() => setAppsOpen((v) => !v)}
-            />
-            <AnimatePresence initial={false}>
-              {appsOpen && perApp.length > 0 && (
-                <motion.div
-                  key="per-app"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="space-y-1.5 pb-1">
-                    {shownApps.map((a) => (
-                      <Lane key={a.id} appId={a.id} label={a.name} segs={a.segs} t0={t0} t1={t1} buckets={buckets} onTip={setTip} small />
-                    ))}
-                    {perApp.length > APP_ROWS && (
-                      <div className="flex gap-3">
-                        <div className="w-28 shrink-0" />
-                        <button
-                          type="button"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={() => setAllApps((v) => !v)}
-                          className="cursor-pointer text-[12px] font-medium text-[var(--accent)] hover:underline"
-                        >
-                          {allApps ? t("calendar.appsFewer") : t("calendar.appsAll", { n: perApp.length })}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <GroupLane icon={AppWindow} label={t("calendar.apps")} segs={data.apps} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
+            {(data.games ?? []).length > 0 && (
+              <GroupLane icon={Gamepad2} label={t("calendar.games")} segs={data.games} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
+            )}
             {data.sites.length > 0 && <Lane icon={Globe} label={t("calendar.sites")} segs={data.sites} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
             {data.music.length > 0 && <Lane icon={Music2} label={t("calendar.music")} segs={data.music} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
             {data.background.length > 0 && (
