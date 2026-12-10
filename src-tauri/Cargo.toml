@@ -1,6 +1,6 @@
 [package]
 name = "pc-stats"
-version = "1.0.3"
+version = "1.0.4"
 description = "PC Stats — local, offline usage statistics for Windows"
 edition = "2021"
 rust-version = "1.80"
