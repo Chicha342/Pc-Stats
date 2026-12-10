@@ -541,3 +541,53 @@ pub fn set_autostart(enabled: bool) -> CmdResult<crate::tracker::autostart::Stat
     crate::tracker::autostart::set(enabled).map_err(err)?;
     crate::tracker::autostart::status().map_err(err)
 }
+
+// ---------- custom background picture ----------
+
+const BG_EXTS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "bmp"];
+const MAX_BG: u64 = 50 * 1024 * 1024;
+
+/// The stored background picture, if any: `<data dir>/background.<ext>`.
+pub fn background_file(data_dir: &std::path::Path) -> Option<PathBuf> {
+    BG_EXTS.iter().map(|e| data_dir.join(format!("background.{e}"))).find(|p| p.is_file())
+}
+
+fn data_dir(state: &AppState) -> PathBuf {
+    state.db_path.parent().map(PathBuf::from).unwrap_or_default()
+}
+
+/// Ask for a picture and copy it into the data folder, replacing the old one.
+/// Returns false when the dialog was cancelled.
+#[tauri::command]
+pub async fn pick_background(app: AppHandle, state: State<'_, AppState>) -> CmdResult<bool> {
+    let Some(src) = picked(app.dialog().file().add_filter("Images", &BG_EXTS).blocking_pick_file())? else { return Ok(false) };
+    let ext = src.extension().and_then(|e| e.to_str()).map(str::to_lowercase).unwrap_or_default();
+    if !BG_EXTS.contains(&ext.as_str()) {
+        return Err("unsupported image type".into());
+    }
+    if std::fs::metadata(&src).map_err(err)?.len() > MAX_BG {
+        return Err("image is larger than 50 MB".into());
+    }
+    let dir = data_dir(&state);
+    let tmp = dir.join("background.tmp");
+    std::fs::copy(&src, &tmp).map_err(err)?;
+    while let Some(old) = background_file(&dir) {
+        std::fs::remove_file(old).map_err(err)?;
+    }
+    std::fs::rename(&tmp, dir.join(format!("background.{ext}"))).map_err(err)?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn clear_background(state: State<'_, AppState>) -> CmdResult<()> {
+    let dir = data_dir(&state);
+    while let Some(old) = background_file(&dir) {
+        std::fs::remove_file(old).map_err(err)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn has_background(state: State<'_, AppState>) -> bool {
+    background_file(&data_dir(&state)).is_some()
+}

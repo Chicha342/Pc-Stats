@@ -260,6 +260,8 @@ export interface MusicSummary {
 }
 
 export const coverUrl = (id: number) => `http://cover.localhost/${id}`;
+/** Custom background picture; `v` busts the cache after a new pick. */
+export const backgroundUrl = (v: number) => `http://bg.localhost/${v}`;
 
 export interface RankedApp {
   id: number;
@@ -409,6 +411,10 @@ export const api = {
   extensionStatus: () => invoke<ExtensionStatus>("get_extension_status"),
   regenerateToken: () => invoke<string>("regenerate_extension_token"),
   openExtensionFolder: () => invoke<string>("open_extension_folder"),
+  /** Opens a file dialog; false when cancelled. */
+  pickBackground: () => invoke<boolean>("pick_background"),
+  clearBackground: () => invoke<void>("clear_background"),
+  hasBackground: () => invoke<boolean>("has_background"),
   games: (range: DayRange) => invoke<GamesSummary>("get_games", { range }),
   setGame: (id: number, isGame: boolean) => invoke<void>("set_game", { id, isGame }),
   setAppBackground: (id: number, on: boolean) => invoke<void>("set_app_background", { id, on }),

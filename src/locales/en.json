@@ -114,7 +114,15 @@
     "afkMinutes": "minutes",
     "afkCustomLabel": "Custom AFK threshold in minutes",
     "autostartError": "Could not change autostart: {{error}}",
-    "autostartNotSaved": "Windows did not keep the setting"
+    "autostartNotSaved": "Windows did not keep the setting",
+    "background": "Your own background photo",
+    "backgroundHint": "Stretched across the window and blurred under the glass. Stays on this PC.",
+    "backgroundPick": "Choose photo",
+    "backgroundChange": "Change",
+    "backgroundRemove": "Remove photo",
+    "backgroundBlur": "Background blur",
+    "backgroundDim": "Background dimming",
+    "backgroundDimHint": "Keeps text readable on bright photos"
   },
   "units": {
     "h": "h",
@@ -259,7 +267,8 @@
     "disabled": "Music tracking is turned off in Settings.",
     "privacy": "Only titles, artists, albums and covers are stored. Audio is never recorded.",
     "showMore": "{{count}} more",
-    "showLess": "Show less"
+    "showLess": "Show less",
+    "alsoTop": "Also on top"
   },
   "reports": {
     "kind": "Period",

@@ -114,7 +114,15 @@
     "afkMinutes": "хвилин",
     "afkCustomLabel": "Свій поріг АФК у хвилинах",
     "autostartError": "Не вдалося змінити автозапуск: {{error}}",
-    "autostartNotSaved": "Windows не зберегла налаштування"
+    "autostartNotSaved": "Windows не зберегла налаштування",
+    "background": "Своє фото на фоні",
+    "backgroundHint": "Розтягується на все вікно і розмивається під склом. Зберігається лише на цьому ПК.",
+    "backgroundPick": "Вибрати фото",
+    "backgroundChange": "Змінити",
+    "backgroundRemove": "Прибрати фото",
+    "backgroundBlur": "Розмиття фону",
+    "backgroundDim": "Приглушення фону",
+    "backgroundDimHint": "Щоб текст добре читався на яскравих фото"
   },
   "units": {
     "h": "год",
@@ -261,7 +269,8 @@
     "disabled": "Облік музики вимкнено в налаштуваннях.",
     "privacy": "Зберігаються лише назви, виконавці, альбоми й обкладинки. Звук не записується.",
     "showMore": "Ще {{count}}",
-    "showLess": "Згорнути"
+    "showLess": "Згорнути",
+    "alsoTop": "Також у топі"
   },
   "reports": {
     "kind": "Період",

@@ -71,6 +71,29 @@ pub fn run() {
                 None => Response::builder().status(404).header("Cache-Control", "no-store").body(Cow::Borrowed(&[][..])).unwrap(),
             }
         })
+        // Custom background picture: http://bg.localhost/<any cache-buster>.
+        .register_uri_scheme_protocol("bg", |ctx, _req| {
+            let state = ctx.app_handle().state::<AppState>();
+            let file = state.db_path.parent().and_then(commands::background_file);
+            let found = file.and_then(|p| {
+                let mime = match p.extension().and_then(|e| e.to_str()) {
+                    Some("png") => "image/png",
+                    Some("webp") => "image/webp",
+                    Some("bmp") => "image/bmp",
+                    _ => "image/jpeg",
+                };
+                std::fs::read(&p).ok().map(|b| (b, mime))
+            });
+            match found {
+                Some((bytes, mime)) => Response::builder()
+                    .header("Content-Type", mime)
+                    .header("Cache-Control", "no-cache")
+                    .header("Access-Control-Allow-Origin", "*")
+                    .body(Cow::Owned(bytes))
+                    .unwrap(),
+                None => Response::builder().status(404).header("Cache-Control", "no-store").body(Cow::Borrowed(&[][..])).unwrap(),
+            }
+        })
         // App icons: http://appicon.localhost/<app id> (PNG from the database).
         .register_uri_scheme_protocol("appicon", |ctx, req| {
             let id: Option<i64> = req.uri().path().trim_start_matches('/').parse().ok();
@@ -107,6 +130,9 @@ pub fn run() {
             commands::get_extension_status,
             commands::regenerate_extension_token,
             commands::open_extension_folder,
+            commands::pick_background,
+            commands::clear_background,
+            commands::has_background,
             commands::get_music,
             commands::get_report,
             commands::get_calendar,

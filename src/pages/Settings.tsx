@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
-import { Palette, Activity, FlaskConical, RefreshCw, Puzzle, Copy, Check, FolderOpen, Eye, EyeOff } from "lucide-react";
+import { Palette, Activity, FlaskConical, RefreshCw, Puzzle, Copy, Check, FolderOpen, Eye, EyeOff, ImagePlus, X } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { Segmented } from "../components/Segmented";
@@ -23,6 +23,72 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </div>
       {children}
     </div>
+  );
+}
+
+function Slider({ label, value, min, max, step, format, onChange }: { label: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <input
+        type="range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-40 accent-[var(--accent)]"
+      />
+      <span className="w-12 text-right text-[13px] text-[var(--text-2)] tabular-nums">{format(value)}</span>
+    </div>
+  );
+}
+
+function BackgroundRows() {
+  const { t } = useTranslation();
+  const { bgVersion, bgBlur, bgDim, setBackground } = useUi();
+  const [error, setError] = useState<string | null>(null);
+  if (!isTauri()) return null;
+  const pick = () =>
+    api
+      .pickBackground()
+      .then((ok) => {
+        setError(null);
+        if (ok) setBackground({ bgVersion: Date.now() });
+      })
+      .catch((e) => setError(String(e)));
+  const clear = () =>
+    api
+      .clearBackground()
+      .then(() => setBackground({ bgVersion: null }))
+      .catch((e) => setError(String(e)));
+  const btn =
+    "inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--control-bg)] px-3.5 text-[14px] font-medium ring-1 ring-[var(--hairline)] transition-colors hover:text-[var(--text-1)]";
+  return (
+    <>
+      <Row label={t("settings.background")} hint={error ?? t("settings.backgroundHint")}>
+        <div className="flex gap-2">
+          <button onClick={() => void pick()} className={btn}>
+            <ImagePlus size={15} /> {bgVersion ? t("settings.backgroundChange") : t("settings.backgroundPick")}
+          </button>
+          {bgVersion !== null && (
+            <button onClick={() => void clear()} className={btn} aria-label={t("settings.backgroundRemove")} title={t("settings.backgroundRemove")}>
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      </Row>
+      {bgVersion !== null && (
+        <>
+          <Row label={t("settings.backgroundBlur")}>
+            <Slider label={t("settings.backgroundBlur")} value={bgBlur} min={0} max={60} step={2} format={(v) => `${v}px`} onChange={(v) => setBackground({ bgBlur: v })} />
+          </Row>
+          <Row label={t("settings.backgroundDim")} hint={t("settings.backgroundDimHint")}>
+            <Slider label={t("settings.backgroundDim")} value={bgDim} min={0} max={0.8} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setBackground({ bgDim: v })} />
+          </Row>
+        </>
+      )}
+    </>
   );
 }
 
@@ -308,6 +374,7 @@ export default function Settings() {
         <Row label={t("settings.reduceTransparency")} hint={t("settings.reduceTransparencyHint")}>
           <Toggle label={t("settings.reduceTransparency")} checked={ui.reduceTransparency} onChange={ui.setReduceTransparency} />
         </Row>
+        <BackgroundRows />
       </GlassPanel>
       <TrackingSection />
       <ExtensionSection />

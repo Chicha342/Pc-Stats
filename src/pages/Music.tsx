@@ -90,6 +90,7 @@ export default function Music() {
   const { data: settings } = useSettings();
   const sourceTotal = data?.sources.reduce((a, [, ms]) => a + ms, 0) ?? 0;
   const top = data?.tracks[0];
+  const runnersUp = data?.tracks.slice(1, 4) ?? [];
   const empty = data && data.tracks.length === 0;
   const [allTracks, setAllTracks] = useState(false);
   const tracks = data ? (allTracks ? data.tracks : data.tracks.slice(0, TOP_TRACKS)) : [];
@@ -125,10 +126,10 @@ export default function Music() {
               {top?.hasCover && isTauri() && (
                 <img src={coverUrl(top.id)} alt="" aria-hidden className="glass-backdrop h-full w-full scale-125 object-cover opacity-25 blur-3xl" />
               )}
-              <div className="relative">
+              <div className="relative flex h-full flex-col">
                 <div className="mb-4 text-[17px] font-semibold tracking-[-0.01em]">{t("music.topTrack")}</div>
                 {top && (
-                  <div className="flex items-center gap-4">
+                  <div className={`flex items-center gap-4 ${runnersUp.length ? "" : "my-auto"}`}>
                     <Cover id={top.id} seed={top.title} hasCover={top.hasCover} size={112} radius={18} className="shadow-xl" />
                     <div className="min-w-0">
                       <div className="truncate text-[22px] leading-tight font-bold tracking-[-0.02em]">{top.title}</div>
@@ -137,6 +138,24 @@ export default function Music() {
                         {t("music.playsN", { count: top.plays })} · {formatDuration(top.ms)}
                       </div>
                     </div>
+                  </div>
+                )}
+                {runnersUp.length > 0 && (
+                  <div className="mt-auto pt-5">
+                    <div className="mb-1 text-[12px] font-semibold tracking-wide text-[var(--text-3)] uppercase">{t("music.alsoTop")}</div>
+                    <ol>
+                      {runnersUp.map((tr, i) => (
+                        <li key={tr.id} className="flex items-center gap-3 border-t border-[var(--hairline)] py-2 first:border-t-0">
+                          <span className="w-4 text-right text-[12px] text-[var(--text-3)] tabular-nums">{i + 2}</span>
+                          <Cover id={tr.id} seed={tr.title} hasCover={tr.hasCover} size={32} radius={7} />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[14px] font-semibold">{tr.title}</div>
+                            <div className="truncate text-[12px] text-[var(--text-2)]">{tr.artist || "—"}</div>
+                          </div>
+                          <span className="shrink-0 text-[13px] text-[var(--text-2)] tabular-nums">{formatDuration(tr.ms)}</span>
+                        </li>
+                      ))}
+                    </ol>
                   </div>
                 )}
               </div>
