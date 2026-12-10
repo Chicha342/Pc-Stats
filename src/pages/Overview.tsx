@@ -1,12 +1,15 @@
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
-import { Monitor, AppWindow, Gamepad2, Globe, Music2, Clock3, LayoutGrid, Unlock, Pause, Play, TrendingUp, TrendingDown } from "lucide-react";
+import { Monitor, AppWindow, Gamepad2, Globe, Music2, Clock3, LayoutGrid, Unlock, Target, Pause, Play, TrendingUp, TrendingDown } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { StatCard } from "../components/StatCard";
 import { GlassPanel } from "../components/GlassPanel";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { HourlyChart } from "../components/HourlyChart";
-import { useOverview, useSettings, useUpdateSettings } from "../hooks/useData";
+import { useOverview, useProductivity, useSettings, useUpdateSettings, useGoals } from "../hooks/useData";
+import { ProductivityCard } from "../components/ProductivityCard";
+import { dayKey, rangeFor } from "../lib/period";
+import { useMemo } from "react";
 import { formatDuration } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 import type { Overview as OverviewData } from "../lib/api";
@@ -31,6 +34,50 @@ function Delta({ data }: { data: OverviewData }) {
       <Icon size={15} strokeWidth={2.4} />
       {t(diff > 0 ? "overview.more" : "overview.less", { v: formatDuration(Math.abs(diff)) })}
     </span>
+  );
+}
+
+/** Compact list of today's goals and limits. */
+function GoalsToday() {
+  const { t } = useTranslation();
+  const { data } = useGoals();
+  const goals = (data ?? []).filter((g) => g.enabled && g.activeToday);
+  if (!goals.length) return null;
+  return (
+    <GlassPanel className="p-5 xl:col-span-3">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
+          <Target size={18} className="text-[var(--accent)]" /> {t("goals.todayTitle")}
+        </div>
+        <Link to="/goals" className="text-[14px] font-medium text-[var(--accent)]">
+          {t("goals.all")}
+        </Link>
+      </div>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
+        {goals.map((g) => {
+          const target = g.minutes * 60_000;
+          const p = Math.min(1, g.todayMs / target);
+          const over = g.kind === "limit" && g.todayMs > target;
+          const color = g.kind === "goal" ? (p >= 1 ? "#1fbf7a" : "var(--accent)") : over ? "#ff4d6d" : p >= 0.8 ? "#ff9f0a" : "#1fbf7a";
+          const name = g.scope === "total" ? t("goals.scope.total") : g.scope === "category" ? t(`categories.${g.targetKey ?? "other"}`) : (g.targetName ?? "?");
+          return (
+            <div key={g.id}>
+              <div className="flex items-baseline justify-between gap-2 text-[14px]">
+                <span className="truncate font-medium">
+                  {t(`goals.kind.${g.kind}`)} · {name}
+                </span>
+                <span className="shrink-0 text-[var(--text-2)] tabular-nums">
+                  {formatDuration(g.todayMs)} / {formatDuration(target)}
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--control-bg)]">
+                <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${p * 100}%`, background: color }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </GlassPanel>
   );
 }
 
@@ -139,6 +186,9 @@ export default function Overview() {
   const date = new Intl.DateTimeFormat(i18n.language, { weekday: "long", day: "numeric", month: "long" }).format(new Date());
   const top = data?.topApps[0];
   const settings = useSettings();
+  const todayKey = dayKey(new Date());
+  const today = useMemo(() => rangeFor("today"), [todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: prod } = useProductivity(today);
 
   return (
     <>
@@ -214,10 +264,12 @@ export default function Overview() {
         </GlassPanel>
         {data ? <TopApps data={data} /> : <GlassPanel className="p-5 text-[14px] text-[var(--text-2)]">{t("overview.noData")}</GlassPanel>}
         {data && data.categories.length > 0 && (
-          <div className="xl:col-span-3">
+          <div className="xl:col-span-2">
             <Categories data={data} />
           </div>
         )}
+        <ProductivityCard data={prod} className={data && data.categories.length > 0 ? "" : "xl:col-span-3"} />
+        <GoalsToday />
       </div>
     </>
   );

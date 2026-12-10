@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 use chrono::{Datelike, Duration, TimeZone, Timelike, Weekday};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use super::store;
 
@@ -222,6 +222,7 @@ pub fn generate<Tz: TimeZone>(conn: &mut Connection, tz: &Tz, now_ms: i64, days:
     }
     demo_sites(&tx, tz, &mut rng, app_ids[BROWSER])?;
     demo_music(&tx, &mut rng, first_ms)?;
+    demo_goals(&tx, now_ms - 45 * 86_400_000)?;
     tx.commit()?;
     store::rebuild_aggregates(conn, tz)?;
     super::sites::rebuild_aggregates(conn, tz)?;
@@ -343,7 +344,7 @@ fn demo_music(tx: &rusqlite::Transaction, rng: &mut Rng, first_ms: i64) -> Resul
 }
 
 /// Bump when the generator changes so existing demo files are rebuilt.
-pub const DEMO_VERSION: u32 = 3;
+pub const DEMO_VERSION: u32 = 4;
 
 /// Fixed seed so the demo looks the same every time it is generated.
 pub const DEMO_SEED: u64 = 0x5EED_2026;
@@ -394,3 +395,26 @@ mod tests {
     }
 }
 
+
+/// A few goals and limits so the Goals screen has streaks to show.
+fn demo_goals(tx: &rusqlite::Transaction, created: i64) -> Result<()> {
+    let id = |sql: &str| -> Result<Option<i64>> { Ok(tx.query_row(sql, [], |r| r.get(0)).optional()?) };
+    let cat = |k: &str| id(&format!("SELECT id FROM categories WHERE key = '{k}'"));
+    let goals: [(&str, &str, Option<i64>, i64, i64); 5] = [
+        ("limit", "total", None, 9 * 60, 127),
+        ("goal", "category", cat("work")?, 4 * 60, 0b0011111),
+        ("limit", "category", cat("games")?, 90, 127),
+        ("goal", "category", cat("study")?, 45, 127),
+        ("limit", "site", id("SELECT id FROM sites WHERE domain = 'youtube.com'")?, 60, 127),
+    ];
+    for (kind, scope, target, minutes, weekdays) in goals {
+        if scope != "total" && target.is_none() {
+            continue;
+        }
+        tx.execute(
+            "INSERT INTO goals (kind, scope, target_id, minutes, weekdays, notify, enabled, created_ms) VALUES (?1, ?2, ?3, ?4, ?5, 1, 1, ?6)",
+            rusqlite::params![kind, scope, target, minutes, weekdays, created],
+        )?;
+    }
+    Ok(())
+}

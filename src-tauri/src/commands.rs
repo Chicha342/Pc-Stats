@@ -128,6 +128,8 @@ pub fn apply_settings(app: &AppHandle, state: &AppState, settings: Settings) -> 
     s.afk_threshold_secs = s.afk_threshold_secs.clamp(30, 3600);
     // The token only changes through regenerate_extension_token.
     s.extension_token = state.shared.settings.read().unwrap().extension_token.clone();
+    // The language only changes through set_language.
+    s.language = state.shared.settings.read().unwrap().language.clone();
     if s.demo_mode {
         state.ensure_demo(false).map_err(err)?;
     }
@@ -263,4 +265,78 @@ pub async fn save_png(app: AppHandle, name: String, data: String) -> CmdResult<S
     let shown = path.to_string_lossy().to_string();
     let _ = std::process::Command::new("explorer").arg(format!("/select,{shown}")).spawn();
     Ok(shown)
+}
+
+// ---------- goals, limits, productivity ----------
+
+use crate::db::goals::{self, GoalInput, GoalStatus, Productivity, Targets};
+
+#[tauri::command]
+pub fn get_goals(state: State<'_, AppState>) -> CmdResult<Vec<GoalStatus>> {
+    state.read(|c, live| goals::statuses(c, &Local, Utc::now().timestamp_millis(), live))
+}
+
+#[tauri::command]
+pub fn create_goal(app: AppHandle, state: State<'_, AppState>, goal: GoalInput) -> CmdResult<i64> {
+    let id = state.read(|c, _| goals::create(c, &goal, Utc::now().timestamp_millis()))?;
+    let _ = app.emit("data-changed", ());
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn update_goal(app: AppHandle, state: State<'_, AppState>, id: i64, goal: GoalInput) -> CmdResult<()> {
+    state.read(|c, _| goals::update(c, id, &goal))?;
+    let _ = app.emit("data-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_goal(app: AppHandle, state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    state.read(|c, _| goals::delete(c, id))?;
+    let _ = app.emit("data-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_goal_targets(state: State<'_, AppState>) -> CmdResult<Targets> {
+    state.read(|c, _| goals::targets(c))
+}
+
+#[tauri::command]
+pub fn get_productivity(state: State<'_, AppState>, range: DayRange) -> CmdResult<Productivity> {
+    state.read(|c, live| goals::productivity(c, &Local, &range, live))
+}
+
+/// The UI language, mirrored for the tray menu and notifications.
+#[tauri::command]
+pub fn set_language(app: AppHandle, state: State<'_, AppState>, language: String) -> CmdResult<()> {
+    if !matches!(language.as_str(), "ru" | "uk" | "en") {
+        return Err("unknown language".into());
+    }
+    let mut s = state.shared.settings.read().unwrap().clone();
+    if s.language == language {
+        return Ok(());
+    }
+    s.language = language;
+    settings::save(&state.real.lock().unwrap(), &s).map_err(err)?;
+    *state.shared.settings.write().unwrap() = s;
+    crate::tray::relabel(&app);
+    Ok(())
+}
+
+pub fn notify(app: &AppHandle, title: &str, body: &str) {
+    use tauri_plugin_notification::NotificationExt;
+    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+        log::error!("notification: {e}");
+    }
+}
+
+/// Settings → "Show a test notification".
+#[tauri::command]
+pub fn test_notification(app: AppHandle, state: State<'_, AppState>) {
+    use crate::core::text::{alert, Lang};
+    let lang = Lang::parse(&state.shared.settings.read().unwrap().language);
+    let a = goals::Alert { goal_id: 0, kind: "limit".into(), scope: "total".into(), target_name: None, target_key: None, level: 80, minutes: 120, today_ms: 96 * 60_000 };
+    let (title, body) = alert(lang, &a);
+    notify(&app, &title, &body);
 }

@@ -13,13 +13,9 @@ import Music from "./pages/Music";
 import Reports from "./pages/Reports";
 import Calendar from "./pages/Calendar";
 import Wrapped from "./pages/Wrapped";
+import Goals from "./pages/Goals";
 import { useDataEvents } from "./hooks/useData";
 import Settings from "./pages/Settings";
-import Placeholder from "./pages/Placeholder";
-
-const PLACEHOLDERS: { path: string; page: string; stage: number }[] = [
-  { path: "/goals", page: "goals", stage: 8 },
-];
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -42,10 +38,8 @@ function AnimatedRoutes() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/wrapped/:year" element={<Wrapped />} />
+          <Route path="/goals" element={<Goals />} />
           <Route path="/settings" element={<Settings />} />
-          {PLACEHOLDERS.map((p) => (
-            <Route key={p.path} path={p.path} element={<Placeholder page={p.page} stage={p.stage} />} />
-          ))}
         </Routes>
       </motion.div>
     </AnimatePresence>

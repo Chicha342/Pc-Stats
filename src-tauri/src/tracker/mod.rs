@@ -1,6 +1,7 @@
 //! Background tracker thread: samples the foreground window once a second,
 //! feeds the sessionizer and writes sessions to SQLite.
 
+pub mod alerts;
 pub mod games;
 pub mod icon;
 #[cfg(target_os = "windows")]

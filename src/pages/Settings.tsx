@@ -62,6 +62,18 @@ function TrackingSection() {
       <Row label={t("settings.extra")} hint={t("settings.extraHint")}>
         <Toggle label={t("settings.extra")} checked={data.extraStats} onChange={(v) => set({ extraStats: v })} />
       </Row>
+      <Row label={t("settings.notifications")} hint={t("settings.notificationsHint")}>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => void api.testNotification()}
+            disabled={!data.notifications}
+            className="h-8 rounded-full bg-[var(--control-bg)] px-3 text-[13px] font-medium ring-1 ring-[var(--hairline)] hover:bg-[var(--glass-bg-strong)] disabled:opacity-40"
+          >
+            {t("settings.notificationsTest")}
+          </button>
+          <Toggle label={t("settings.notifications")} checked={data.notifications} onChange={(v) => set({ notifications: v })} />
+        </div>
+      </Row>
     </GlassPanel>
   );
 }

@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useUi } from "../store/ui";
 import { isTauri } from "../lib/tauri";
 import i18n from "../i18n";
+import { api } from "../lib/api";
 
 /** Applies theme / language / transparency preferences to <html> and the native window. */
 export function useAppearance() {
@@ -32,6 +33,8 @@ export function useAppearance() {
   useEffect(() => {
     document.documentElement.lang = lang;
     void i18n.changeLanguage(lang);
+    // Tray menu and notifications are rendered by the Rust side.
+    if (isTauri()) api.setLanguage(lang).catch(() => {});
   }, [lang]);
 
   useEffect(() => {

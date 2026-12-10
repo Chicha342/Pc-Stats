@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { api, type AppPatch, type DayRange, type Settings } from "../lib/api";
+import { api, type AppPatch, type DayRange, type GoalInput, type Settings } from "../lib/api";
 import { isTauri } from "../lib/tauri";
 
 const enabled = isTauri();
@@ -143,4 +143,29 @@ export function useYears() {
 
 export function useTimeline(day: string) {
   return useQuery({ queryKey: ["timeline", day], queryFn: () => api.timeline(day), enabled, refetchInterval: LIVE, placeholderData: keepPreviousData });
+}
+
+export function useGoals() {
+  return useQuery({ queryKey: ["goals"], queryFn: api.goals, enabled, refetchInterval: LIVE });
+}
+
+export function useGoalTargets(on: boolean) {
+  return useQuery({ queryKey: ["goal-targets"], queryFn: api.goalTargets, enabled: enabled && on, staleTime: 30_000 });
+}
+
+export function useSaveGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, goal }: { id?: number; goal: GoalInput }) => (id ? api.updateGoal(id, goal) : api.createGoal(goal).then(() => {})),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["goals"] }),
+  });
+}
+
+export function useDeleteGoal() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.deleteGoal, onSuccess: () => qc.invalidateQueries({ queryKey: ["goals"] }) });
+}
+
+export function useProductivity(range: DayRange) {
+  return useQuery({ queryKey: ["productivity", range], queryFn: () => api.productivity(range), enabled, refetchInterval: 30_000, placeholderData: keepPreviousData });
 }

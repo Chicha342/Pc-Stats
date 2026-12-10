@@ -23,6 +23,7 @@ use tauri::{Manager, RunEvent};
 use commands::AppState;
 
 struct MusicThread(Mutex<Option<std::thread::JoinHandle<()>>>);
+struct AlertsThread(Mutex<Option<std::thread::JoinHandle<()>>>);
 
 pub fn run() {
     let mut tracker_handle: Option<std::thread::JoinHandle<()>> = None;
@@ -31,6 +32,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main(app);
         }))
+        .plugin(tauri_plugin_notification::init())
         // Album art: http://cover.localhost/<track id>.
         .register_uri_scheme_protocol("cover", |ctx, req| {
             let id: Option<i64> = req.uri().path().trim_start_matches('/').parse().ok();
@@ -86,6 +88,14 @@ pub fn run() {
             commands::get_years,
             commands::get_timeline,
             commands::save_png,
+            commands::get_goals,
+            commands::create_goal,
+            commands::update_goal,
+            commands::delete_goal,
+            commands::get_goal_targets,
+            commands::get_productivity,
+            commands::set_language,
+            commands::test_notification,
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -118,6 +128,15 @@ pub fn run() {
                 use tauri::Emitter;
                 let _ = app_handle.emit("data-changed", ());
             });
+            let h3 = app.handle().clone();
+            let alerts = tracker::alerts::spawn(db_path.clone(), shared.clone(), move |a| {
+                let lang = core::text::Lang::parse(&h3.state::<AppState>().shared.settings.read().unwrap().language);
+                let (title, body) = core::text::alert(lang, a);
+                commands::notify(&h3, &title, &body);
+                use tauri::Emitter;
+                let _ = h3.emit("data-changed", ());
+            })?;
+            app.manage(AlertsThread(Mutex::new(Some(alerts))));
             let music = tracker::music::spawn(db_path, shared, move || {
                 use tauri::Emitter;
                 let _ = h2.emit("data-changed", ());
@@ -125,7 +144,7 @@ pub fn run() {
             app.manage(MusicThread(Mutex::new(Some(music))));
             app.manage(Mutex::new(Some(handle)));
 
-            tray::create(app.handle(), s.paused)?;
+            tray::create(app.handle(), s.paused, &s.language)?;
             if !std::env::args().any(|a| a == "--hidden") {
                 window::show_main(app.handle());
             }
@@ -149,6 +168,9 @@ pub fn run() {
             }
             // Let the music thread flush the play in progress.
             if let Some(h) = app.state::<MusicThread>().0.lock().unwrap().take() {
+                let _ = h.join();
+            }
+            if let Some(h) = app.state::<AlertsThread>().0.lock().unwrap().take() {
                 let _ = h.join();
             }
         }

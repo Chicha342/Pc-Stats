@@ -122,6 +122,8 @@ export interface Settings {
   trackMusic: boolean;
   musicBrowsers: boolean;
   extensionToken: string;
+  notifications: boolean;
+  language: string;
 }
 
 export interface GameRow {
@@ -284,7 +286,62 @@ export interface Timeline {
   events: [number, string][];
 }
 
+export type GoalKind = "limit" | "goal";
+export type GoalScope = "total" | "category" | "app" | "site";
+
+export interface GoalInput {
+  kind: GoalKind;
+  scope: GoalScope;
+  targetId: number | null;
+  minutes: number;
+  weekdays: number;
+  notify: boolean;
+  enabled: boolean;
+}
+
+export interface GoalStatus extends GoalInput {
+  id: number;
+  createdMs: number;
+  targetName: string | null;
+  targetKey: string | null;
+  targetColor: string | null;
+  targetHasIcon: boolean;
+  todayMs: number;
+  activeToday: boolean;
+  reachedToday: boolean;
+  streak: number;
+  bestStreak: number;
+  keptDays: number;
+  trackedDays: number;
+  history: { day: string; ms: number; state: "met" | "missed" | "off" | "before" | "today" }[];
+}
+
+export interface GoalTarget {
+  id: number;
+  name: string;
+  key: string | null;
+  color: string | null;
+  hasIcon: boolean;
+}
+
+export interface Productivity {
+  score: number | null;
+  prevScore: number | null;
+  productiveMs: number;
+  neutralMs: number;
+  distractingMs: number;
+  daily: { day: string; score: number | null }[];
+}
+
 export const api = {
+  goals: () => invoke<GoalStatus[]>("get_goals"),
+  createGoal: (goal: GoalInput) => invoke<number>("create_goal", { goal }),
+  updateGoal: (id: number, goal: GoalInput) => invoke<void>("update_goal", { id, goal }),
+  deleteGoal: (id: number) => invoke<void>("delete_goal", { id }),
+  goalTargets: () => invoke<{ categories: GoalTarget[]; apps: GoalTarget[]; sites: GoalTarget[] }>("get_goal_targets"),
+  productivity: (range: DayRange) => invoke<Productivity>("get_productivity", { range }),
+  setLanguage: (language: string) => invoke<void>("set_language", { language }),
+  testNotification: () => invoke<void>("test_notification"),
   report: (range: DayRange) => invoke<Report>("get_report", { range }),
   calendar: (year: number) => invoke<DayPoint[]>("get_calendar", { year }),
   years: () => invoke<number[]>("get_years"),

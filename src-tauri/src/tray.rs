@@ -4,19 +4,27 @@ use tauri::{
     AppHandle, Manager, Wry,
 };
 
+use crate::core::text::{self, Lang};
 use crate::{commands::AppState, window};
 
 struct PauseItem(CheckMenuItem<Wry>);
+struct Items(MenuItem<Wry>, MenuItem<Wry>);
 
-pub fn create(app: &AppHandle, paused: bool) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Открыть PC Stats", true, None::<&str>)?;
-    let pause = CheckMenuItem::with_id(app, "pause", "Пауза трекинга", true, paused, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
+fn lang(app: &AppHandle) -> Lang {
+    app.try_state::<AppState>().map(|s| Lang::parse(&s.shared.settings.read().unwrap().language)).unwrap_or(Lang::Ru)
+}
+
+pub fn create(app: &AppHandle, paused: bool, language: &str) -> tauri::Result<()> {
+    let t = text::tray(Lang::parse(language));
+    let open = MenuItem::with_id(app, "open", t.open, true, None::<&str>)?;
+    let pause = CheckMenuItem::with_id(app, "pause", t.pause, true, paused, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", t.quit, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[&open, &PredefinedMenuItem::separator(app)?, &pause, &PredefinedMenuItem::separator(app)?, &quit],
     )?;
     app.manage(PauseItem(pause));
+    app.manage(Items(open, quit));
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .tooltip("PC Stats")
@@ -57,8 +65,24 @@ pub fn sync_paused(app: &AppHandle, paused: bool) {
         let _ = item.0.set_checked(paused);
     }
     if let Some(tray) = app.tray_by_id("main-tray") {
-        let _ = tray.set_tooltip(Some(if paused { "PC Stats — пауза" } else { "PC Stats" }));
+        let _ = tray.set_tooltip(Some(if paused { text::tray(lang(app)).paused_tip } else { "PC Stats" }));
     }
     let _ = app.emit("settings-changed", ());
     let _ = app.emit("data-changed", ());
+}
+
+/// Re-label the tray menu after a language change.
+pub fn relabel(app: &AppHandle) {
+    let t = text::tray(lang(app));
+    if let Some(i) = app.try_state::<Items>() {
+        let _ = i.0.set_text(t.open);
+        let _ = i.1.set_text(t.quit);
+    }
+    if let Some(p) = app.try_state::<PauseItem>() {
+        let _ = p.0.set_text(t.pause);
+        let paused = p.0.is_checked().unwrap_or(false);
+        if let Some(tray) = app.tray_by_id("main-tray") {
+            let _ = tray.set_tooltip(Some(if paused { t.paused_tip } else { "PC Stats" }));
+        }
+    }
 }

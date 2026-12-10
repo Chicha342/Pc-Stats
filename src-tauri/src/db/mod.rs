@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod demo;
 pub mod games;
+pub mod goals;
 pub mod music;
 pub mod queries;
 pub mod reports;
@@ -20,6 +21,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0003_fix_names.sql"),
     include_str!("migrations/0004_sites.sql"),
     include_str!("migrations/0005_music.sql"),
+    include_str!("migrations/0006_goals.sql"),
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {
