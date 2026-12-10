@@ -30,15 +30,26 @@ function AutostartRow() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["autostart"], queryFn: api.autostart, enabled: isTauri() });
+  const [error, setError] = useState<string | null>(null);
   if (!data) return null;
-  const hint = data.devBuild ? t("settings.autostartDev") : data.otherPath ? t("settings.autostartOther") : t("settings.autostartHint");
+  const hint = error
+    ? t("settings.autostartError", { error })
+    : data.devBuild
+      ? t("settings.autostartDev")
+      : data.otherPath
+        ? t("settings.autostartOther")
+        : t("settings.autostartHint");
+  const toggle = (v: boolean) =>
+    api
+      .setAutostart(v)
+      .then((st) => {
+        setError(st.enabled === v ? null : t("settings.autostartNotSaved"));
+        qc.setQueryData(["autostart"], st);
+      })
+      .catch((e) => setError(String(e)));
   return (
     <Row label={t("settings.autostart")} hint={hint}>
-      <Toggle
-        label={t("settings.autostart")}
-        checked={data.enabled}
-        onChange={(v) => void api.setAutostart(v).then((st) => qc.setQueryData(["autostart"], st))}
-      />
+      <Toggle label={t("settings.autostart")} checked={data.enabled} onChange={(v) => void toggle(v)} />
     </Row>
   );
 }

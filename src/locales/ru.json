@@ -109,7 +109,9 @@
     "autostartOther": "Сейчас зарегистрирована другая копия PC Stats; включите заново, чтобы запускалась эта",
     "afkCustom": "Своё",
     "afkMinutes": "минут",
-    "afkCustomLabel": "Свой порог АФК в минутах"
+    "afkCustomLabel": "Свой порог АФК в минутах",
+    "autostartError": "Не удалось изменить автозапуск: {{error}}",
+    "autostartNotSaved": "Windows не сохранила настройку"
   },
   "units": {
     "h": "ч",

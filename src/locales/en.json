@@ -109,7 +109,9 @@
     "autostartOther": "Another copy of PC Stats is registered; turn this on again to start this one",
     "afkCustom": "Custom",
     "afkMinutes": "minutes",
-    "afkCustomLabel": "Custom AFK threshold in minutes"
+    "afkCustomLabel": "Custom AFK threshold in minutes",
+    "autostartError": "Could not change autostart: {{error}}",
+    "autostartNotSaved": "Windows did not keep the setting"
   },
   "units": {
     "h": "h",
