@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AppWindow, Globe, Music2, Lock, MonitorDot, Coffee, ZoomOut } from "lucide-react";
 import type { Segment, Timeline } from "../lib/api";
 import { formatDuration } from "../lib/format";
+import { buildBlocks, type Section } from "../lib/timelineBlocks";
 import { Segmented } from "./Segmented";
 
 const HOUR = 3_600_000;
@@ -14,7 +15,9 @@ const LABEL_PX = 124;
 const STEPS = [5, 10, 15, 30, 60, 120, 180];
 const fmtTime = (ms: number, lang: string) => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(ms);
 
-type Tip = { x: number; y: number; seg: Segment; label?: string };
+type Tip = { x: number; y: number; sec: Section; label?: string };
+/** Pixels per bucket when grouping segments into blocks. */
+const BUCKET_PX = 4;
 type Zoom = "active" | "day";
 
 function Lane({
@@ -22,7 +25,8 @@ function Lane({
   label,
   segs,
   t0,
-  span,
+  t1,
+  buckets,
   onTip,
   striped,
   tipLabel,
@@ -31,40 +35,47 @@ function Lane({
   label: string;
   segs: Segment[];
   t0: number;
-  span: number;
+  t1: number;
+  buckets: number;
   onTip: (t: Tip | null) => void;
   striped?: boolean;
   tipLabel?: string;
 }) {
+  const span = t1 - t0;
+  const blocks = useMemo(() => buildBlocks(segs, t0, t1, buckets), [segs, t0, t1, buckets]);
+  const pct = (ms: number) => ((ms - t0) / span) * 100;
   return (
     <div className="flex items-center gap-3">
       <div className="flex w-28 shrink-0 items-center gap-2 text-[13px] font-medium text-[var(--text-2)]">
         <Icon size={14} /> {label}
       </div>
-      <div className="relative h-8 flex-1 overflow-hidden rounded-[10px] bg-[var(--control-bg)] ring-1 ring-[var(--hairline)]">
-        {segs.map((s, i) => {
-          const left = ((s.start - t0) / span) * 100;
-          const width = ((s.end - s.start) / span) * 100;
-          if (left + width < 0 || left > 100) return null;
-          return (
-            <div
-              key={i}
-              role="img"
-              aria-label={`${s.name || tipLabel || ""} ${formatDuration(s.end - s.start)}`}
-              onPointerEnter={(e) => onTip({ x: e.clientX, y: e.clientY, seg: s, label: tipLabel })}
-              onPointerMove={(e) => onTip({ x: e.clientX, y: e.clientY, seg: s, label: tipLabel })}
-              onPointerLeave={() => onTip(null)}
-              className="absolute top-1 bottom-1 rounded-[4px] transition-[filter] hover:brightness-125"
-              style={{
-                left: `${left}%`,
-                width: `max(2px, ${width}%)`,
-                background: striped
-                  ? `repeating-linear-gradient(135deg, ${s.color} 0 4px, color-mix(in oklab, ${s.color} 45%, transparent) 4px 8px)`
-                  : s.color,
-              }}
-            />
-          );
-        })}
+      <div className="relative h-8 flex-1 rounded-[10px] bg-[var(--control-bg)] ring-1 ring-[var(--hairline)]">
+        {blocks.map((b) => (
+          <div
+            key={b.start}
+            className="absolute top-[5px] bottom-[5px] flex overflow-hidden rounded-[7px] shadow-[0_1px_6px_-1px_rgba(0,0,0,0.35)]"
+            style={{ left: `${pct(b.start)}%`, width: `max(4px, ${pct(b.end) - pct(b.start)}%)` }}
+          >
+            {b.sections.map((s, i) => (
+              <div
+                key={s.start}
+                role="img"
+                aria-label={`${s.items[0]?.[0] ?? tipLabel ?? ""} ${formatDuration(s.ms)}`}
+                onPointerEnter={(e) => onTip({ x: e.clientX, y: e.clientY, sec: s, label: tipLabel })}
+                onPointerMove={(e) => onTip({ x: e.clientX, y: e.clientY, sec: s, label: tipLabel })}
+                onPointerLeave={() => onTip(null)}
+                className="h-full transition-[filter] hover:brightness-125"
+                style={{
+                  width: `${((s.end - s.start) / (b.end - b.start)) * 100}%`,
+                  background: striped
+                    ? `repeating-linear-gradient(135deg, ${s.color} 0 5px, color-mix(in oklab, ${s.color} 55%, transparent) 5px 10px)`
+                    : `linear-gradient(180deg, color-mix(in oklab, ${s.color} 82%, white), ${s.color} 55%)`,
+                  boxShadow: i > 0 ? "inset 1px 0 0 rgba(0,0,0,0.25)" : undefined,
+                }}
+              />
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -93,6 +104,15 @@ export function DayTimeline({ data }: { data: Timeline }) {
   const [custom, setCustom] = useState<[number, number] | null>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
   const lanes = useRef<HTMLDivElement>(null);
+  const [laneEl, setLaneEl] = useState<HTMLDivElement | null>(null);
+  const [trackW, setTrackW] = useState(800);
+  useEffect(() => {
+    if (!laneEl) return;
+    const ro = new ResizeObserver(([e]) => setTrackW(Math.max(100, e.contentRect.width - LABEL_PX)));
+    ro.observe(laneEl);
+    return () => ro.disconnect();
+  }, [laneEl]);
+  const buckets = Math.max(24, Math.floor(trackW / BUCKET_PX));
   const win = useMemo(() => activeWindow(data), [data]);
   const canZoom = win !== null && win[1] - win[0] < 24 * HOUR;
   const [t0, t1] = custom ?? (zoom === "active" && canZoom ? win : [data.startMs, data.endMs]);
@@ -161,7 +181,10 @@ export function DayTimeline({ data }: { data: Timeline }) {
             </div>
           )}
           <div
-            ref={lanes}
+            ref={(el) => {
+              lanes.current = el;
+              setLaneEl(el);
+            }}
             className="relative cursor-crosshair space-y-2.5 select-none"
             onPointerDown={onDown}
             onPointerMove={onMove}
@@ -177,14 +200,14 @@ export function DayTimeline({ data }: { data: Timeline }) {
                 }}
               />
             )}
-            <Lane icon={AppWindow} label={t("calendar.apps")} segs={data.apps} t0={t0} span={span} onTip={setTip} />
-            {data.sites.length > 0 && <Lane icon={Globe} label={t("calendar.sites")} segs={data.sites} t0={t0} span={span} onTip={setTip} />}
-            {data.music.length > 0 && <Lane icon={Music2} label={t("calendar.music")} segs={data.music} t0={t0} span={span} onTip={setTip} />}
+            <Lane icon={AppWindow} label={t("calendar.apps")} segs={data.apps} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
+            {data.sites.length > 0 && <Lane icon={Globe} label={t("calendar.sites")} segs={data.sites} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
+            {data.music.length > 0 && <Lane icon={Music2} label={t("calendar.music")} segs={data.music} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
             {data.background.length > 0 && (
-              <Lane icon={MonitorDot} label={t("calendar.background")} segs={data.background} t0={t0} span={span} onTip={setTip} striped />
+              <Lane icon={MonitorDot} label={t("calendar.background")} segs={data.background} t0={t0} t1={t1} buckets={buckets} onTip={setTip} striped />
             )}
             {data.afk.length > 0 && (
-              <Lane icon={Coffee} label={t("calendar.afk")} segs={data.afk} t0={t0} span={span} onTip={setTip} tipLabel={t("calendar.afk")} />
+              <Lane icon={Coffee} label={t("calendar.afk")} segs={data.afk} t0={t0} t1={t1} buckets={buckets} onTip={setTip} tipLabel={t("calendar.afk")} />
             )}
             <div className="flex items-center gap-3">
               <div className="flex w-28 shrink-0 items-center gap-2 text-[13px] text-[var(--text-3)]">
@@ -227,10 +250,22 @@ export function DayTimeline({ data }: { data: Timeline }) {
             className="glass glass-strong pointer-events-none z-50 max-w-72 rounded-[14px] px-3 py-2 text-[13px]"
             style={{ position: "fixed", left: Math.min(tip.x + 14, window.innerWidth - 300), top: tip.y + 14 }}
           >
-            <div className="truncate font-semibold">{tip.seg.name || tip.label}</div>
-            {tip.seg.detail && <div className="truncate text-[var(--text-2)]">{tip.seg.detail}</div>}
-            <div className="text-[var(--text-2)] tabular-nums">
-              {fmtTime(tip.seg.start, i18n.language)}–{fmtTime(tip.seg.end, i18n.language)} · {formatDuration(tip.seg.end - tip.seg.start)}
+            {tip.sec.items.length > 0 ? (
+              <ul className="space-y-0.5">
+                {tip.sec.items.slice(0, 4).map(([name, ms]) => (
+                  <li key={name} className="flex justify-between gap-4">
+                    <span className="truncate font-semibold">{name}</span>
+                    <span className="shrink-0 text-[var(--text-2)] tabular-nums">{formatDuration(ms)}</span>
+                  </li>
+                ))}
+                {tip.sec.items.length > 4 && <li className="text-[var(--text-3)]">+{tip.sec.items.length - 4}</li>}
+              </ul>
+            ) : (
+              <div className="font-semibold">{tip.label}</div>
+            )}
+            <div className="mt-1 text-[var(--text-2)] tabular-nums">
+              {fmtTime(tip.sec.start, i18n.language)}–{fmtTime(tip.sec.end, i18n.language)}
+              {tip.sec.items.length !== 1 && ` · ${formatDuration(tip.sec.ms)}`}
             </div>
           </div>,
           document.body,
