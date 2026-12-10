@@ -149,6 +149,44 @@ pub fn log_boot_once(conn: &Connection, boot_ts: i64) -> Result<()> {
     Ok(())
 }
 
+/// Apps never classified as game / not-game (id, exe_path).
+pub fn unclassified_apps(conn: &Connection) -> Result<Vec<(i64, String)>> {
+    let mut st = conn.prepare_cached("SELECT id, exe_path FROM apps WHERE is_game = 0")?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Auto-mark an app as a game (only if neither auto nor the user decided yet).
+/// Moves it to the "games" category when it was uncategorized / "other".
+pub fn mark_game(conn: &Connection, app_id: i64, source: &str, name: Option<&str>) -> Result<bool> {
+    let n = conn.execute(
+        "UPDATE apps SET is_game = 1, game_source = ?2, display_name = COALESCE(?3, display_name),
+            category_id = CASE WHEN category_id IS NULL OR category_id = (SELECT id FROM categories WHERE key = 'other')
+                               THEN (SELECT id FROM categories WHERE key = 'games') ELSE category_id END
+         WHERE id = ?1 AND is_game = 0",
+        params![app_id, source, name],
+    )?;
+    Ok(n > 0)
+}
+
+/// Manual decision from the UI; sticks (auto-detection never overrides it).
+pub fn set_game_by_user(conn: &Connection, app_id: i64, is_game: bool) -> Result<()> {
+    use crate::core::games::{GAME_USER_NO, GAME_USER_YES};
+    conn.execute(
+        "UPDATE apps SET is_game = ?2,
+            game_source = CASE WHEN ?3 THEN COALESCE(game_source, 'manual') ELSE game_source END,
+            category_id = CASE
+                WHEN ?3 AND (category_id IS NULL OR category_id = (SELECT id FROM categories WHERE key = 'other'))
+                    THEN (SELECT id FROM categories WHERE key = 'games')
+                WHEN NOT ?3 AND category_id = (SELECT id FROM categories WHERE key = 'games')
+                    THEN (SELECT id FROM categories WHERE key = 'other')
+                ELSE category_id END
+         WHERE id = ?1",
+        params![app_id, if is_game { GAME_USER_YES } else { GAME_USER_NO }, is_game],
+    )?;
+    Ok(())
+}
+
 /// Apps whose icon hasn't been extracted yet (id, exe_path).
 pub fn apps_missing_icon(conn: &Connection, limit: i64) -> Result<Vec<(i64, String)>> {
     let mut st = conn.prepare_cached("SELECT id, exe_path FROM apps WHERE icon_checked = 0 LIMIT ?1")?;

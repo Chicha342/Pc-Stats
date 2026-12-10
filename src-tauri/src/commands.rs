@@ -142,3 +142,16 @@ pub async fn regenerate_demo(app: AppHandle, state: State<'_, AppState>) -> CmdR
     let _ = app.emit("data-changed", ());
     Ok(())
 }
+
+#[tauri::command]
+pub fn get_games(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate::db::games::GamesSummary> {
+    state.read(|c, live| crate::db::games::summary(c, &Local, &range, live))
+}
+
+/// Manually mark / unmark an app as a game (sticks over auto-detection).
+#[tauri::command]
+pub fn set_game(app: AppHandle, state: State<'_, AppState>, id: i64, is_game: bool) -> CmdResult<()> {
+    state.read(|c, _| crate::db::store::set_game_by_user(c, id, is_game))?;
+    let _ = app.emit("data-changed", ());
+    Ok(())
+}

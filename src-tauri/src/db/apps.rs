@@ -124,7 +124,7 @@ fn live_buckets<Tz: TimeZone>(tz: &Tz, live: &LiveSession, from: NaiveDate, to: 
     time::split_by_hour(tz, live.start, live.last_seen).into_iter().filter(|b| b.day >= from && b.day <= to).collect()
 }
 
-const APP_COLS: &str = "a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, a.is_game, a.icon IS NOT NULL";
+const APP_COLS: &str = "a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, a.is_game IN (1, 2), a.icon IS NOT NULL";
 
 pub fn summary<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &DayRange, live: Option<LiveSession>) -> Result<AppsSummary> {
     let (from, to) = range.dates()?;
@@ -259,7 +259,7 @@ pub fn detail<Tz: TimeZone>(
     let meta = conn
         .query_row(
             "SELECT a.id, COALESCE(a.alias, a.display_name), a.display_name, a.alias, a.exe_name, a.exe_path,
-                    a.category_id, c.key, c.color, a.is_game, a.ignored, a.icon IS NOT NULL, a.first_seen
+                    a.category_id, c.key, c.color, a.is_game IN (1, 2), a.ignored, a.icon IS NOT NULL, a.first_seen
              FROM apps a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?1",
             [id],
             |r| {

@@ -76,3 +76,18 @@ export function useRegenerateDemo() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: api.regenerateDemo, onSuccess: () => qc.invalidateQueries() });
 }
+
+export function useGames(range: DayRange) {
+  return useQuery({
+    queryKey: ["games", range],
+    queryFn: () => api.games(range),
+    enabled,
+    refetchInterval: LIVE,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSetGame(id: number) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (v: boolean) => api.setGame(id, v), onSuccess: () => qc.invalidateQueries() });
+}

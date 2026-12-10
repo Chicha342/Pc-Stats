@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Clock3, Layers, Trophy, Timer, CalendarCheck, PieChart, EyeOff, Pencil, Check } from "lucide-react";
+import { ArrowLeft, Clock3, Layers, Trophy, Timer, CalendarCheck, PieChart, EyeOff, Pencil, Check, Gamepad2 } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { PeriodPicker } from "../components/PeriodPicker";
@@ -10,7 +10,7 @@ import { HourDistribution } from "../components/HourDistribution";
 import { AppIcon } from "../components/AppIcon";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Toggle } from "../components/Toggle";
-import { useAppDetail, useCategories, useUpdateApp } from "../hooks/useData";
+import { useAppDetail, useCategories, useSetGame, useUpdateApp } from "../hooks/useData";
 import { useUi } from "../store/ui";
 import { rangeFor } from "../lib/period";
 import { formatDuration } from "../lib/format";
@@ -31,6 +31,7 @@ function EditPanel({ d }: { d: Detail }) {
   const { t } = useTranslation();
   const cats = useCategories();
   const update = useUpdateApp(d.id);
+  const setGame = useSetGame(d.id);
   const [alias, setAlias] = useState(d.alias ?? "");
   useEffect(() => setAlias(d.alias ?? ""), [d.alias]);
   const save = (patch: Partial<{ alias: string | null; categoryId: number | null; ignored: boolean }>) =>
@@ -88,6 +89,16 @@ function EditPanel({ d }: { d: Detail }) {
             </button>
           );
         })}
+      </div>
+
+      <div className="mb-4 flex items-center justify-between gap-4 border-t border-[var(--hairline)] pt-4">
+        <div>
+          <div className="flex items-center gap-2 text-[15px] font-medium">
+            <Gamepad2 size={15} /> {t("detail.isGame")}
+          </div>
+          <div className="mt-0.5 text-[13px] text-[var(--text-2)]">{t("detail.isGameHint")}</div>
+        </div>
+        <Toggle label={t("detail.isGame")} checked={d.isGame} onChange={(v) => setGame.mutate(v)} />
       </div>
 
       <div className="flex items-center justify-between gap-4 border-t border-[var(--hairline)] pt-4">

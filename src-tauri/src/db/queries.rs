@@ -27,11 +27,13 @@ pub struct AppUsage {
     pub ms: i64,
     pub sessions: i64,
     pub has_icon: bool,
+    pub is_game: bool,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
+    pub top_game: Option<AppUsage>,
     pub day: String,
     pub total_ms: i64,
     pub yesterday_ms: i64,
@@ -63,7 +65,7 @@ fn hours(conn: &Connection, day: &str) -> Result<Vec<i64>> {
 
 fn apps_for_day(conn: &Connection, day: &str) -> Result<Vec<AppUsage>> {
     let mut st = conn.prepare_cached(
-        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, d.ms, d.sessions, a.icon IS NOT NULL
+        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, d.ms, d.sessions, a.icon IS NOT NULL, a.is_game IN (1, 2)
          FROM daily_app d
          JOIN apps a ON a.id = d.app_id
          LEFT JOIN categories c ON c.id = a.category_id
@@ -79,6 +81,7 @@ fn apps_for_day(conn: &Connection, day: &str) -> Result<Vec<AppUsage>> {
             ms: r.get(5)?,
             sessions: r.get(6)?,
             has_icon: r.get(7)?,
+            is_game: r.get(8)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -86,7 +89,7 @@ fn apps_for_day(conn: &Connection, day: &str) -> Result<Vec<AppUsage>> {
 
 fn app_meta(conn: &Connection, id: i64) -> Result<AppUsage> {
     Ok(conn.query_row(
-        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, a.icon IS NOT NULL
+        "SELECT a.id, COALESCE(a.alias, a.display_name), a.exe_name, c.key, c.color, a.icon IS NOT NULL, a.is_game IN (1, 2)
          FROM apps a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?1",
         [id],
         |r| {
@@ -99,6 +102,7 @@ fn app_meta(conn: &Connection, id: i64) -> Result<AppUsage> {
                 ms: 0,
                 sessions: 0,
                 has_icon: r.get(5)?,
+                is_game: r.get(6)?,
             })
         },
     )?)
@@ -151,7 +155,9 @@ pub fn overview<Tz: TimeZone>(conn: &Connection, tz: &Tz, now: i64, live: Option
         |r| r.get(0),
     )?;
 
+    let top_game = top.iter().find(|a| a.is_game).cloned();
     Ok(Overview {
+        top_game,
         day: tk,
         total_ms: by_hour.iter().sum(),
         yesterday_ms: yesterday_by_hour.iter().sum(),

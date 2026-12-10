@@ -55,6 +55,8 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::regenerate_demo,
+            commands::get_games,
+            commands::set_game,
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;

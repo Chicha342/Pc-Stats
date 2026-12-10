@@ -9,6 +9,7 @@ export interface AppUsage {
   ms: number;
   sessions: number;
   hasIcon: boolean;
+  isGame: boolean;
 }
 
 export interface CategoryUsage {
@@ -18,6 +19,7 @@ export interface CategoryUsage {
 }
 
 export interface Overview {
+  topGame: AppUsage | null;
   day: string;
   totalMs: number;
   yesterdayMs: number;
@@ -117,7 +119,39 @@ export interface Settings {
   demoMode: boolean;
 }
 
+export interface GameRow {
+  id: number;
+  name: string;
+  source: string | null;
+  color: string | null;
+  hasIcon: boolean;
+  ms: number;
+  plays: number;
+  longestMs: number;
+  daysActive: number;
+  lastPlayed: number;
+}
+
+export interface LongestPlay {
+  gameId: number;
+  name: string;
+  startMs: number;
+  ms: number;
+}
+
+export interface GamesSummary {
+  totalMs: number;
+  screenMs: number;
+  plays: number;
+  games: GameRow[];
+  daily: DayPoint[];
+  longest: LongestPlay | null;
+  liveGameId: number | null;
+}
+
 export const api = {
+  games: (range: DayRange) => invoke<GamesSummary>("get_games", { range }),
+  setGame: (id: number, isGame: boolean) => invoke<void>("set_game", { id, isGame }),
   overview: () => invoke<Overview>("get_overview"),
   apps: (range: DayRange) => invoke<AppsSummary>("get_apps", { range }),
   appDetail: (id: number, range: DayRange) => invoke<AppDetail | null>("get_app_detail", { id, range }),

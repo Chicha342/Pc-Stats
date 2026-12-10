@@ -2,6 +2,7 @@
 
 pub mod apps;
 pub mod demo;
+pub mod games;
 pub mod queries;
 pub mod store;
 
@@ -13,6 +14,7 @@ use std::path::Path;
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_init.sql"),
     include_str!("migrations/0002_icons.sql"),
+    include_str!("migrations/0003_fix_names.sql"),
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

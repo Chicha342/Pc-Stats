@@ -45,7 +45,8 @@
     "browserOnly": "This is a browser preview — data is only available in the app.",
     "soonGames": "Arrives in stage 4",
     "soonSites": "Needs the extension (stage 5)",
-    "soonMusic": "Arrives in stage 6"
+    "soonMusic": "Arrives in stage 6",
+    "noGames": "No games today"
   },
   "pages": {
     "apps": "Time by app and category",
@@ -139,6 +140,33 @@
     "longest": "Longest",
     "daysActive": "Days used",
     "share": "Share of time",
-    "byHour": "Time of day"
+    "byHour": "Time of day",
+    "isGame": "This is a game",
+    "isGameHint": "Count it on the Games screen. Your choice overrides auto-detection"
+  },
+  "games": {
+    "favourite": "Favourite game",
+    "ofGaming": "{{p}}% of gaming time",
+    "plays": "Play sessions",
+    "playsHint": "Breaks under 10 min count as one session",
+    "total": "Time in games",
+    "shareOfScreen": "{{p}}% of screen time",
+    "longest": "Longest session",
+    "count": "Games",
+    "byDay": "Gaming time by day",
+    "last": "last played {{date}}",
+    "playsN": "{{n}} sess.",
+    "daysN": "{{n}} d",
+    "emptyTitle": "No games yet",
+    "emptyHint": "Games are detected automatically from Steam, Epic and GOG folders, a list of known games and fullscreen mode. You can mark any app as a game on its page.",
+    "source": {
+      "steam": "Steam",
+      "epic": "Epic Games",
+      "gog": "GOG",
+      "known": "Known game",
+      "fullscreen": "Fullscreen",
+      "manual": "Marked manually",
+      "demo": "Demo"
+    }
   }
 }

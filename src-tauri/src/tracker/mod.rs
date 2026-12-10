@@ -1,6 +1,7 @@
 //! Background tracker thread: samples the foreground window once a second,
 //! feeds the sessionizer and writes sessions to SQLite.
 
+pub mod games;
 pub mod icon;
 pub mod win;
 
@@ -15,6 +16,7 @@ use anyhow::Result;
 use chrono::{Local, Utc};
 use rusqlite::Connection;
 
+use crate::core::games::{self as gamerules, Library};
 use crate::core::sessionizer::{Config, Event, Sample, Sessionizer};
 use crate::db::{self, queries::LiveSession, store};
 use crate::settings::Settings;
@@ -53,6 +55,12 @@ struct Tracker {
     was_locked: bool,
     last_tick: i64,
     ticks: u64,
+    /// Installed game folders (Steam / Epic / GOG), rescanned periodically.
+    libs: Vec<Library>,
+    /// App currently in the open session: (app_id, exe_path).
+    open_app: Option<(i64, String)>,
+    /// Seconds the open app has spent fullscreen (game heuristic).
+    fullscreen_secs: u32,
 }
 
 impl Tracker {
@@ -88,7 +96,28 @@ impl Tracker {
             now,
         )?;
         self.apps.insert(key, (id, false));
+        self.classify(id, exe_path)?;
         Ok(id)
+    }
+
+    fn classify(&mut self, id: i64, exe_path: &str) -> Result<()> {
+        if let Some(d) = gamerules::classify(exe_path, &self.libs) {
+            if store::mark_game(&self.conn, id, d.source, d.name.as_deref())? {
+                log::info!("detected game ({}) {exe_path}", d.source);
+            }
+        }
+        Ok(())
+    }
+
+    fn rescan_games(&mut self) -> Result<()> {
+        #[cfg(target_os = "windows")]
+        {
+            self.libs = games::scan_libraries();
+        }
+        for (id, path) in store::unclassified_apps(&self.conn)? {
+            self.classify(id, &path)?;
+        }
+        Ok(())
     }
 
     fn is_ignored(&self, exe_path: &str) -> bool {
@@ -102,6 +131,8 @@ impl Tracker {
                     if let Some(id) = self.open_id.take() {
                         store::close_session(&mut self.conn, &Local, id, end)?;
                     }
+                    self.open_app = None;
+                    self.fullscreen_secs = 0;
                     *self.shared.live.lock().unwrap() = None;
                 }
                 Event::Open { app, title, start } => {
@@ -109,6 +140,8 @@ impl Tracker {
                     let title = if title_ok { title.filter(|t| !t.is_empty()) } else { None };
                     self.open_id = Some(store::open_session(&self.conn, app_id, start, title.as_deref())?);
                     self.last_checkpoint = start;
+                    self.open_app = Some((app_id, app.clone()));
+                    self.fullscreen_secs = 0;
                     *self.shared.live.lock().unwrap() = Some(LiveSession { app_id, start, last_seen: start });
                 }
             }
@@ -133,6 +166,11 @@ impl Tracker {
         if self.ticks % 10 == 2 {
             if let Err(e) = self.extract_icons() {
                 log::warn!("icon extraction failed: {e:#}");
+            }
+        }
+        if self.ticks % 600 == 0 {
+            if let Err(e) = self.rescan_games() {
+                log::warn!("game rescan failed: {e:#}");
             }
         }
         let now = Utc::now().timestamp_millis();
@@ -174,6 +212,14 @@ impl Tracker {
         };
         let events = self.sz.feed(&sample);
         self.apply(events, settings.track_titles)?;
+
+        // Fullscreen heuristic: 2 minutes fullscreen in an unknown app => probably a game.
+        if let (true, Some((id, exe))) = (fullscreen, self.open_app.clone()) {
+            self.fullscreen_secs += 1;
+            if self.fullscreen_secs == 120 && !gamerules::is_never_game(&exe) && store::mark_game(&self.conn, id, "fullscreen", None)? {
+                log::info!("detected game (fullscreen) {exe}");
+            }
+        }
 
         if let (Some(id), Some(cur)) = (self.open_id, self.sz.current()) {
             let seen = cur.last_seen;
@@ -221,8 +267,12 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>) -> Result<JoinHandle<()>> {
         was_locked: false,
         last_tick: 0,
         ticks: 0,
+        libs: Vec::new(),
+        open_app: None,
+        fullscreen_secs: 0,
     };
     t.load_apps()?;
+    t.rescan_games()?;
 
     Ok(std::thread::Builder::new().name("tracker".into()).spawn(move || {
         while !t.shared.stop.load(Ordering::Relaxed) {

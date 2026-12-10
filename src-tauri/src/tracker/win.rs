@@ -174,7 +174,8 @@ pub fn file_description(path: &str) -> Option<String> {
             let mut l = 0u32;
             if VerQueryValueW(data.as_ptr() as *const _, PCWSTR(q.as_ptr()), &mut p, &mut l).as_bool() && l > 1 {
                 let s = String::from_utf16_lossy(std::slice::from_raw_parts(p as *const u16, l as usize));
-                let s = s.trim_end_matches('\0').trim().to_string();
+                // The reported length can exceed the string: cut at the first NUL.
+                let s = s.split('\0').next().unwrap_or("").trim().to_string();
                 if !s.is_empty() {
                     return Some(s);
                 }
