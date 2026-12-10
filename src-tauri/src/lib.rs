@@ -39,6 +39,7 @@ pub fn run() {
                 Some((bytes, mime)) => Response::builder()
                     .header("Content-Type", mime)
                     .header("Cache-Control", "max-age=86400")
+                    .header("Access-Control-Allow-Origin", "*")
                     .body(Cow::Owned(bytes))
                     .unwrap(),
                 None => Response::builder().status(404).header("Cache-Control", "no-store").body(Cow::Borrowed(&[][..])).unwrap(),
@@ -53,6 +54,7 @@ pub fn run() {
                 Some(bytes) => Response::builder()
                     .header("Content-Type", "image/png")
                     .header("Cache-Control", "max-age=86400")
+                    .header("Access-Control-Allow-Origin", "*")
                     .body(Cow::Owned(bytes))
                     .unwrap(),
                 None => Response::builder()
@@ -79,6 +81,11 @@ pub fn run() {
             commands::regenerate_extension_token,
             commands::open_extension_folder,
             commands::get_music,
+            commands::get_report,
+            commands::get_calendar,
+            commands::get_years,
+            commands::get_timeline,
+            commands::save_png,
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;

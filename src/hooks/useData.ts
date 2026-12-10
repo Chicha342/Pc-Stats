@@ -128,3 +128,19 @@ export function useMusic(range: DayRange) {
     placeholderData: keepPreviousData,
   });
 }
+
+export function useReport(range: DayRange) {
+  return useQuery({ queryKey: ["report", range], queryFn: () => api.report(range), enabled, refetchInterval: 15_000, placeholderData: keepPreviousData });
+}
+
+export function useCalendar(year: number) {
+  return useQuery({ queryKey: ["calendar", year], queryFn: () => api.calendar(year), enabled, refetchInterval: 60_000, placeholderData: keepPreviousData });
+}
+
+export function useYears() {
+  return useQuery({ queryKey: ["years"], queryFn: api.years, enabled });
+}
+
+export function useTimeline(day: string) {
+  return useQuery({ queryKey: ["timeline", day], queryFn: () => api.timeline(day), enabled, refetchInterval: LIVE, placeholderData: keepPreviousData });
+}

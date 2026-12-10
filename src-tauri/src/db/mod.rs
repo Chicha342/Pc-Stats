@@ -5,6 +5,7 @@ pub mod demo;
 pub mod games;
 pub mod music;
 pub mod queries;
+pub mod reports;
 pub mod sites;
 pub mod store;
 

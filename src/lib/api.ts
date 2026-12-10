@@ -225,7 +225,71 @@ export interface MusicSummary {
 
 export const coverUrl = (id: number) => `http://cover.localhost/${id}`;
 
+export interface RankedApp {
+  id: number;
+  name: string;
+  category: string | null;
+  color: string | null;
+  hasIcon: boolean;
+  ms: number;
+}
+
+export interface Report {
+  from: string;
+  to: string;
+  days: number;
+  totalMs: number;
+  prevTotalMs: number;
+  activeDays: number;
+  daily: DayPoint[];
+  byHour: number[];
+  byWeekday: number[];
+  categories: { key: string; color: string; ms: number }[];
+  topApps: RankedApp[];
+  distinctApps: number;
+  busiestDay: DayPoint | null;
+  longestSession: { app: RankedApp; startMs: number; ms: number } | null;
+  peakHour: number | null;
+  nightMs: number;
+  unlocks: number;
+  longestStreak: number;
+  topMonth: [string, number] | null;
+  gamesMs: number;
+  gamePlays: number;
+  topGame: GameRow | null;
+  sitesMs: number;
+  topSite: SiteRow | null;
+  musicMs: number;
+  musicPlays: number;
+  topTrack: TrackRow | null;
+  topArtist: ArtistRow | null;
+}
+
+export interface Segment {
+  id: number;
+  name: string;
+  detail: string | null;
+  color: string;
+  start: number;
+  end: number;
+}
+
+export interface Timeline {
+  day: string;
+  startMs: number;
+  endMs: number;
+  apps: Segment[];
+  sites: Segment[];
+  music: Segment[];
+  events: [number, string][];
+}
+
 export const api = {
+  report: (range: DayRange) => invoke<Report>("get_report", { range }),
+  calendar: (year: number) => invoke<DayPoint[]>("get_calendar", { year }),
+  years: () => invoke<number[]>("get_years"),
+  timeline: (day: string) => invoke<Timeline>("get_timeline", { day }),
+  savePng: (name: string, data: string) => invoke<string>("save_png", { name, data }),
   music: (range: DayRange) => invoke<MusicSummary>("get_music", { range }),
   sites: (range: DayRange) => invoke<SitesSummary>("get_sites", { range }),
   setSiteIgnored: (id: number, ignored: boolean) => invoke<void>("set_site_ignored", { id, ignored }),

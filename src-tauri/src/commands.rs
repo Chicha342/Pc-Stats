@@ -225,3 +225,42 @@ pub fn get_music(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate
     let np = if demo { None } else { state.shared.music.lock().unwrap().clone() };
     state.read(|c, _| crate::db::music::summary(c, &range, np))
 }
+
+#[tauri::command]
+pub fn get_report(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate::db::reports::Report> {
+    state.read(|c, live| crate::db::reports::report(c, &Local, &range, live))
+}
+
+#[tauri::command]
+pub fn get_calendar(state: State<'_, AppState>, year: i32) -> CmdResult<Vec<crate::db::apps::DayPoint>> {
+    state.read(|c, _| crate::db::reports::calendar(c, year))
+}
+
+#[tauri::command]
+pub fn get_years(state: State<'_, AppState>) -> CmdResult<Vec<i32>> {
+    state.read(|c, _| crate::db::reports::years(c))
+}
+
+#[tauri::command]
+pub fn get_timeline(state: State<'_, AppState>, day: String) -> CmdResult<crate::db::reports::Timeline> {
+    state.read(|c, live| crate::db::reports::timeline(c, &Local, &day, live))
+}
+
+/// Save a PNG (base64, from the Wrapped export) to Pictures\PC Stats and show it in Explorer.
+#[tauri::command]
+pub async fn save_png(app: AppHandle, name: String, data: String) -> CmdResult<String> {
+    use base64::Engine;
+    use tauri::Manager;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim_start_matches("data:image/png;base64,")).map_err(err)?;
+    if bytes.len() > 40 * 1024 * 1024 || !bytes.starts_with(b"\x89PNG") {
+        return Err("not a PNG".into());
+    }
+    let safe: String = name.chars().filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_')).take(60).collect();
+    let dir = app.path().picture_dir().map_err(err)?.join("PC Stats");
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    let path = dir.join(format!("{}.png", if safe.is_empty() { "pc-stats".into() } else { safe }));
+    std::fs::write(&path, bytes).map_err(err)?;
+    let shown = path.to_string_lossy().to_string();
+    let _ = std::process::Command::new("explorer").arg(format!("/select,{shown}")).spawn();
+    Ok(shown)
+}

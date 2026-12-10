@@ -10,13 +10,14 @@ import AppDetail from "./pages/AppDetail";
 import Games from "./pages/Games";
 import Sites from "./pages/Sites";
 import Music from "./pages/Music";
+import Reports from "./pages/Reports";
+import Calendar from "./pages/Calendar";
+import Wrapped from "./pages/Wrapped";
 import { useDataEvents } from "./hooks/useData";
 import Settings from "./pages/Settings";
 import Placeholder from "./pages/Placeholder";
 
 const PLACEHOLDERS: { path: string; page: string; stage: number }[] = [
-  { path: "/reports", page: "reports", stage: 7 },
-  { path: "/calendar", page: "calendar", stage: 7 },
   { path: "/goals", page: "goals", stage: 8 },
 ];
 
@@ -38,6 +39,9 @@ function AnimatedRoutes() {
           <Route path="/games" element={<Games />} />
           <Route path="/sites" element={<Sites />} />
           <Route path="/music" element={<Music />} />
+          <Route path="/reports" element={<Reports />} />
+          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/wrapped/:year" element={<Wrapped />} />
           <Route path="/settings" element={<Settings />} />
           {PLACEHOLDERS.map((p) => (
             <Route key={p.path} path={p.path} element={<Placeholder page={p.page} stage={p.stage} />} />
