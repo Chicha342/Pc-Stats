@@ -312,7 +312,7 @@ function UpdateSection() {
               {st.k === "installing" ? t("settings.updatesDownloading") : t("settings.updatesInstall", { version: info.latest })}
             </button>
           ) : (
-            <button onClick={check} disabled={st.k === "checking" || st.k === "restarting"} className={btn}>
+            <button onClick={check} disabled={st.k === "checking" || st.k === "restarting"} className={`${btn} whitespace-nowrap`}>
               <RefreshCw size={14} className={st.k === "checking" ? "animate-spin" : ""} /> {t("settings.updatesCheck")}
             </button>
           )}
