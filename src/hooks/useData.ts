@@ -124,6 +124,16 @@ export function useRegenerateToken() {
   return useMutation({ mutationFn: api.regenerateToken, onSuccess: () => qc.invalidateQueries({ queryKey: ["extension"] }) });
 }
 
+export function useMusicArtist(range: DayRange, name: string) {
+  return useQuery({
+    queryKey: ["music-artist", range, name],
+    queryFn: () => api.musicArtist(range, name),
+    enabled: enabled && name !== "",
+    refetchInterval: LIVE,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useMusic(range: DayRange) {
   return useQuery({
     queryKey: ["music", range],

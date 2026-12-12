@@ -262,6 +262,158 @@ pub fn summary(conn: &Connection, range: &DayRange, now_playing: Option<NowPlayi
     })
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlbumRow {
+    pub name: String,
+    pub ms: i64,
+    pub plays: i64,
+    pub tracks: i64,
+    pub cover_track_id: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistDetail {
+    pub name: String,
+    pub total_ms: i64,
+    pub plays: i64,
+    pub track_count: i64,
+    /// Share of all music listened in the range (0..1).
+    pub share: f64,
+    /// Place among artists in the range (1 = most played), None when not played in it.
+    pub rank: Option<i64>,
+    pub cover_track_id: Option<i64>,
+    /// Every track of the artist played in the range, most played first.
+    pub tracks: Vec<TrackRow>,
+    pub albums: Vec<AlbumRow>,
+    pub daily: Vec<DayPoint>,
+    /// Listened ms by local hour of day.
+    pub hourly: Vec<i64>,
+    /// First and last time any track of the artist was played (all time).
+    pub first_played: Option<i64>,
+    pub last_played: Option<i64>,
+    pub all_time_ms: i64,
+    pub all_time_plays: i64,
+}
+
+/// Statistics of one artist (exact artist string, as in the summary's artist list).
+pub fn artist<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &DayRange, name: &str) -> Result<ArtistDetail> {
+    let (from, to) = range.dates()?;
+    let s = summary(conn, range, None)?;
+    let tracks: Vec<TrackRow> = {
+        let mut st = conn.prepare_cached(
+            "SELECT t.id, t.title, t.artist, t.album, t.cover IS NOT NULL, SUM(d.ms), SUM(d.plays)
+             FROM daily_music d JOIN tracks t ON t.id = d.track_id
+             WHERE d.day BETWEEN ?1 AND ?2 AND t.artist = ?3
+             GROUP BY t.id ORDER BY SUM(d.plays) DESC, SUM(d.ms) DESC",
+        )?;
+        let rows = st.query_map(params![range.from, range.to, name], |r| {
+            Ok(TrackRow { id: r.get(0)?, title: r.get(1)?, artist: r.get(2)?, album: r.get(3)?, has_cover: r.get(4)?, ms: r.get(5)?, plays: r.get(6)? })
+        })?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let total_ms: i64 = tracks.iter().map(|t| t.ms).sum();
+
+    let mut albums: Vec<AlbumRow> = Vec::new();
+    for t in tracks.iter().filter(|t| !t.album.is_empty()) {
+        match albums.iter_mut().find(|a| a.name == t.album) {
+            Some(a) => {
+                a.ms += t.ms;
+                a.plays += t.plays;
+                a.tracks += 1;
+                if a.cover_track_id.is_none() && t.has_cover {
+                    a.cover_track_id = Some(t.id);
+                }
+            }
+            None => albums.push(AlbumRow { name: t.album.clone(), ms: t.ms, plays: t.plays, tracks: 1, cover_track_id: t.has_cover.then_some(t.id) }),
+        }
+    }
+    albums.sort_by(|a, b| b.ms.cmp(&a.ms));
+
+    let mut by_day: HashMap<String, i64> = HashMap::new();
+    {
+        let mut st = conn.prepare_cached(
+            "SELECT d.day, SUM(d.ms) FROM daily_music d JOIN tracks t ON t.id = d.track_id
+             WHERE d.day BETWEEN ?1 AND ?2 AND t.artist = ?3 GROUP BY d.day",
+        )?;
+        for row in st.query_map(params![range.from, range.to, name], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
+            let (d, ms) = row?;
+            by_day.insert(d, ms);
+        }
+    }
+    let daily = from
+        .iter_days()
+        .take_while(|d| *d <= to)
+        .map(|d| {
+            let k = time::day_key(d);
+            DayPoint { ms: *by_day.get(&k).unwrap_or(&0), day: k }
+        })
+        .collect();
+
+    let mut hourly = vec![0i64; 24];
+    {
+        let (f, _) = time::day_bounds(tz, from);
+        let (_, t) = time::day_bounds(tz, to);
+        let mut st = conn.prepare_cached(
+            "SELECT p.start_ms, p.listened_ms FROM plays p JOIN tracks t ON t.id = p.track_id
+             WHERE t.artist = ?1 AND p.start_ms >= ?2 AND p.start_ms < ?3",
+        )?;
+        for row in st.query_map(params![name, f, t], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+            let (start, ms) = row?;
+            if let Some(dt) = tz.timestamp_millis_opt(start).single() {
+                use chrono::Timelike;
+                hourly[dt.hour() as usize] += ms;
+            }
+        }
+    }
+
+    let (first_played, last_played, all_time_ms, all_time_plays) = conn.query_row(
+        "SELECT MIN(p.start_ms), MAX(p.end_ms), COALESCE(SUM(p.listened_ms), 0), COUNT(*)
+         FROM plays p JOIN tracks t ON t.id = p.track_id WHERE t.artist = ?1",
+        [name],
+        |r| Ok((r.get::<_, Option<i64>>(0)?, r.get::<_, Option<i64>>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?)),
+    )?;
+    let cover_track_id = tracks.iter().find(|t| t.has_cover).map(|t| t.id).or_else(|| {
+        conn.query_row("SELECT id FROM tracks WHERE artist = ?1 AND cover IS NOT NULL LIMIT 1", [name], |r| r.get(0))
+            .optional()
+            .ok()
+            .flatten()
+    });
+    // Rank among all artists of the range (the summary's list is cut to 24, so recount).
+    let rank = if tracks.is_empty() {
+        None
+    } else {
+        let plays: i64 = tracks.iter().map(|t| t.plays).sum();
+        let above: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM (SELECT t.artist, SUM(d.plays) p, SUM(d.ms) m FROM daily_music d JOIN tracks t ON t.id = d.track_id
+             WHERE d.day BETWEEN ?1 AND ?2 AND t.artist <> '' GROUP BY t.artist)
+             WHERE p > ?3 OR (p = ?3 AND m > ?4)",
+            params![range.from, range.to, plays, total_ms],
+            |r| r.get(0),
+        )?;
+        Some(above + 1)
+    };
+
+    Ok(ArtistDetail {
+        name: name.to_string(),
+        total_ms,
+        plays: tracks.iter().map(|t| t.plays).sum(),
+        track_count: tracks.len() as i64,
+        share: if s.total_ms > 0 { total_ms as f64 / s.total_ms as f64 } else { 0.0 },
+        rank,
+        cover_track_id,
+        tracks,
+        albums,
+        daily,
+        hourly,
+        first_played,
+        last_played,
+        all_time_ms,
+        all_time_plays,
+    })
+}
+
 /// Most played track of a day (Overview card).
 pub fn top_track(conn: &Connection, day: &str) -> Result<Option<TrackRow>> {
     Ok(conn
@@ -328,6 +480,16 @@ mod tests {
         assert_eq!(s.artist_count, 2);
         assert_eq!(s.sources, vec![("Spotify".into(), 200_000)]);
         assert_eq!(top_track(&c, "2026-07-01").unwrap().unwrap().title, "One");
+
+        let a = artist(&c, &tz, &r, "Alpha").unwrap();
+        assert_eq!((a.plays, a.track_count, a.total_ms, a.rank), (2, 1, 140_000, Some(1)));
+        assert_eq!(a.tracks[0].title, "One");
+        assert_eq!(a.albums[0].name, "LP");
+        assert_eq!(a.hourly[12], 140_000);
+        assert!((a.share - 0.7).abs() < 1e-9);
+        let b = artist(&c, &tz, &r, "Beta").unwrap();
+        assert_eq!(b.rank, Some(2));
+        assert_eq!(artist(&c, &tz, &r, "Nobody").unwrap().rank, None);
 
         rebuild_aggregates(&mut c, &tz).unwrap();
         let s2 = summary(&c, &r, None).unwrap();

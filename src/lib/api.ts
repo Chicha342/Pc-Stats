@@ -251,6 +251,32 @@ export interface NowPlaying {
   trackId: number | null;
 }
 
+export interface AlbumRow {
+  name: string;
+  ms: number;
+  plays: number;
+  tracks: number;
+  coverTrackId: number | null;
+}
+
+export interface ArtistDetail {
+  name: string;
+  totalMs: number;
+  plays: number;
+  trackCount: number;
+  share: number;
+  rank: number | null;
+  coverTrackId: number | null;
+  tracks: TrackRow[];
+  albums: AlbumRow[];
+  daily: DayPoint[];
+  hourly: number[];
+  firstPlayed: number | null;
+  lastPlayed: number | null;
+  allTimeMs: number;
+  allTimePlays: number;
+}
+
 export interface MusicSummary {
   totalMs: number;
   plays: number;
@@ -420,6 +446,7 @@ export const api = {
   timeline: (day: string) => invoke<Timeline>("get_timeline", { day }),
   savePng: (name: string, data: string) => invoke<string>("save_png", { name, data }),
   music: (range: DayRange) => invoke<MusicSummary>("get_music", { range }),
+  musicArtist: (range: DayRange, name: string) => invoke<ArtistDetail>("get_music_artist", { range, name }),
   sites: (range: DayRange) => invoke<SitesSummary>("get_sites", { range }),
   setSiteIgnored: (id: number, ignored: boolean) => invoke<void>("set_site_ignored", { id, ignored }),
   extensionStatus: () => invoke<ExtensionStatus>("get_extension_status"),

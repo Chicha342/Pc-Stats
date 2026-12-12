@@ -285,7 +285,22 @@
     "privacy": "Only titles, artists, albums and covers are stored. Audio is never recorded.",
     "showMore": "{{count}} more",
     "showLess": "Show less",
-    "alsoTop": "Also on top"
+    "alsoTop": "Also on top",
+    "artist": {
+      "kicker": "Artist",
+      "rankShare": "#{{rank}} among artists · {{p}}% of all music in this period",
+      "notInPeriod": "Not played in this period",
+      "allTime": "All time",
+      "since_one": "since {{date}} · {{count}} play",
+      "since_other": "since {{date}} · {{count}} plays",
+      "byHour": "When you listen",
+      "tracks": "Tracks",
+      "albums": "Albums",
+      "noAlbums": "No album info",
+      "albumTracks_one": "{{count}} track",
+      "albumTracks_other": "{{count}} tracks",
+      "lastPlayed": "Last played {{date}}"
+    }
   },
   "reports": {
     "kind": "Period",

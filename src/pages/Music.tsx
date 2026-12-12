@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { Music2, Headphones, Disc3, Mic2, ListMusic, Pause, ChevronDown } from "lucide-react";
@@ -14,6 +15,19 @@ import { rangeFor } from "../lib/period";
 import { formatDuration } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 import { coverUrl, type NowPlaying } from "../lib/api";
+
+/** Route of an artist page. */
+export const artistPath = (name: string) => `/music/artist/${encodeURIComponent(name)}`;
+
+/** Artist name that opens the artist page (plain text when empty). */
+export function ArtistLink({ name, className = "" }: { name: string; className?: string }) {
+  if (!name) return <span className={className}>—</span>;
+  return (
+    <Link to={artistPath(name)} className={`hover:underline ${className}`}>
+      {name}
+    </Link>
+  );
+}
 
 const MUSIC_COLOR = "#c04cf0";
 const HERO = "linear-gradient(135deg,#7c3aed 0%,#c04cf0 50%,#ff4d94 100%)";
@@ -68,7 +82,10 @@ function NowPlayingCard({ np }: { np: NowPlaying }) {
           <div className="mt-1.5 truncate text-[24px] leading-tight font-bold tracking-[-0.02em] [text-shadow:0_1px_12px_rgba(0,0,0,0.2)]">
             {np.title}
           </div>
-          <div className="truncate text-[15px] font-medium text-white/85">{[np.artist, np.album].filter(Boolean).join(" — ")}</div>
+          <div className="truncate text-[15px] font-medium text-white/85">
+            <ArtistLink name={np.artist} />
+            {np.album && ` — ${np.album}`}
+          </div>
         </div>
         <div className="hidden text-right sm:block">
           <div className="text-[22px] font-bold tabular-nums">{formatDuration(np.listenedMs)}</div>
@@ -133,7 +150,9 @@ export default function Music() {
                     <Cover id={top.id} seed={top.title} hasCover={top.hasCover} size={112} radius={18} className="shadow-xl" />
                     <div className="min-w-0">
                       <div className="truncate text-[22px] leading-tight font-bold tracking-[-0.02em]">{top.title}</div>
-                      <div className="truncate text-[15px] text-[var(--text-2)]">{top.artist}</div>
+                      <div className="truncate text-[15px] text-[var(--text-2)]">
+                        <ArtistLink name={top.artist} />
+                      </div>
                       <div className="mt-3 text-[14px] font-medium">
                         {t("music.playsN", { count: top.plays })} · {formatDuration(top.ms)}
                       </div>
@@ -150,7 +169,9 @@ export default function Music() {
                           <Cover id={tr.id} seed={tr.title} hasCover={tr.hasCover} size={32} radius={7} />
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-[14px] font-semibold">{tr.title}</div>
-                            <div className="truncate text-[12px] text-[var(--text-2)]">{tr.artist || "—"}</div>
+                            <div className="truncate text-[12px] text-[var(--text-2)]">
+                              <ArtistLink name={tr.artist} />
+                            </div>
                           </div>
                           <span className="shrink-0 text-[13px] text-[var(--text-2)] tabular-nums">{formatDuration(tr.ms)}</span>
                         </li>
@@ -182,7 +203,9 @@ export default function Music() {
                     <Cover id={tr.id} seed={tr.title} hasCover={tr.hasCover} size={40} radius={8} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[15px] font-semibold">{tr.title}</div>
-                      <div className="truncate text-[13px] text-[var(--text-2)]">{tr.artist || "—"}</div>
+                      <div className="truncate text-[13px] text-[var(--text-2)]">
+                        <ArtistLink name={tr.artist} />
+                      </div>
                     </div>
                     <div className="shrink-0 text-right text-[13px] whitespace-nowrap text-[var(--text-2)] tabular-nums">{t("music.playsN", { count: tr.plays })}</div>
                     <div className="w-20 text-right text-[14px] font-semibold tabular-nums">{formatDuration(tr.ms)}</div>
@@ -210,11 +233,22 @@ export default function Music() {
                       initial={{ opacity: 0, scale: 0.94 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ type: "spring", stiffness: 260, damping: 24, delay: i * 0.03 }}
-                      className="flex flex-col items-center text-center"
                     >
-                      <Cover id={a.coverTrackId} seed={a.name} hasCover={a.coverTrackId !== null} size={68} radius={34} />
-                      <div className="mt-2 w-full truncate text-[13px] font-semibold">{a.name}</div>
-                      <div className="text-[12px] text-[var(--text-3)]">{t("music.playsN", { count: a.plays })}</div>
+                      <Link
+                        to={artistPath(a.name)}
+                        className="group flex flex-col items-center rounded-[16px] p-1 text-center transition-colors hover:bg-[var(--control-bg)]"
+                      >
+                        <Cover
+                          id={a.coverTrackId}
+                          seed={a.name}
+                          hasCover={a.coverTrackId !== null}
+                          size={68}
+                          radius={34}
+                          className="transition-transform duration-200 group-hover:scale-105"
+                        />
+                        <div className="mt-2 w-full truncate text-[13px] font-semibold">{a.name}</div>
+                        <div className="text-[12px] text-[var(--text-3)]">{t("music.playsN", { count: a.plays })}</div>
+                      </Link>
                     </motion.div>
                   ))}
                 </div>

@@ -10,6 +10,7 @@ import AppDetail from "./pages/AppDetail";
 import Games from "./pages/Games";
 import Sites from "./pages/Sites";
 import Music from "./pages/Music";
+import MusicArtist from "./pages/MusicArtist";
 import Reports from "./pages/Reports";
 import Calendar from "./pages/Calendar";
 import Wrapped from "./pages/Wrapped";
@@ -36,6 +37,7 @@ function AnimatedRoutes() {
           <Route path="/games" element={<Games />} />
           <Route path="/sites" element={<Sites />} />
           <Route path="/music" element={<Music />} />
+          <Route path="/music/artist/:name" element={<MusicArtist />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/calendar" element={<Calendar />} />
           <Route path="/wrapped/:year" element={<Wrapped />} />

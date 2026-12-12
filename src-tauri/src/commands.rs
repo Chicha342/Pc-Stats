@@ -277,6 +277,11 @@ pub fn get_music(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate
 }
 
 #[tauri::command]
+pub fn get_music_artist(state: State<'_, AppState>, range: DayRange, name: String) -> CmdResult<crate::db::music::ArtistDetail> {
+    state.read(|c, _| crate::db::music::artist(c, &Local, &range, &name))
+}
+
+#[tauri::command]
 pub fn get_report(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate::db::reports::Report> {
     state.read(|c, live| crate::db::reports::report(c, &Local, &range, live))
 }

@@ -287,7 +287,26 @@
     "privacy": "Зберігаються лише назви, виконавці, альбоми й обкладинки. Звук не записується.",
     "showMore": "Ще {{count}}",
     "showLess": "Згорнути",
-    "alsoTop": "Також у топі"
+    "alsoTop": "Також у топі",
+    "artist": {
+      "kicker": "Виконавець",
+      "rankShare": "#{{rank}} серед виконавців · {{p}}% усієї музики за період",
+      "notInPeriod": "У цьому періоді не слухали",
+      "allTime": "За весь час",
+      "since_one": "з {{date}} · {{count}} прослуховування",
+      "since_few": "з {{date}} · {{count}} прослуховування",
+      "since_many": "з {{date}} · {{count}} прослуховувань",
+      "since_other": "з {{date}} · {{count}} прослуховування",
+      "byHour": "Коли ви слухаєте",
+      "tracks": "Треки",
+      "albums": "Альбоми",
+      "noAlbums": "Треки без альбомів",
+      "albumTracks_one": "{{count}} трек",
+      "albumTracks_few": "{{count}} треки",
+      "albumTracks_many": "{{count}} треків",
+      "albumTracks_other": "{{count}} треку",
+      "lastPlayed": "Востаннє слухали {{date}}"
+    }
   },
   "reports": {
     "kind": "Період",

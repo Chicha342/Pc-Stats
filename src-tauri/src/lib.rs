@@ -139,6 +139,7 @@ pub fn run() {
             commands::clear_background,
             commands::has_background,
             commands::get_music,
+            commands::get_music_artist,
             commands::get_report,
             commands::get_calendar,
             commands::get_years,

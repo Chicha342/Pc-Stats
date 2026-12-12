@@ -287,7 +287,26 @@
     "privacy": "Сохраняются только названия, исполнители, альбомы и обложки. Звук не записывается.",
     "showMore": "Ещё {{count}}",
     "showLess": "Свернуть",
-    "alsoTop": "Также в топе"
+    "alsoTop": "Также в топе",
+    "artist": {
+      "kicker": "Исполнитель",
+      "rankShare": "#{{rank}} среди исполнителей · {{p}}% всей музыки за период",
+      "notInPeriod": "В этом периоде не слушали",
+      "allTime": "За всё время",
+      "since_one": "с {{date}} · {{count}} прослушивание",
+      "since_few": "с {{date}} · {{count}} прослушивания",
+      "since_many": "с {{date}} · {{count}} прослушиваний",
+      "since_other": "с {{date}} · {{count}} прослушивания",
+      "byHour": "В какое время слушаете",
+      "tracks": "Треки",
+      "albums": "Альбомы",
+      "noAlbums": "У треков нет альбомов",
+      "albumTracks_one": "{{count}} трек",
+      "albumTracks_few": "{{count}} трека",
+      "albumTracks_many": "{{count}} треков",
+      "albumTracks_other": "{{count}} трека",
+      "lastPlayed": "Последний раз слушали {{date}}"
+    }
   },
   "reports": {
     "kind": "Период",
