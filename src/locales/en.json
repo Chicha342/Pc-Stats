@@ -193,7 +193,14 @@
     "isGameHint": "Count it on the Games screen. Your choice overrides auto-detection",
     "background": "Track in background",
     "backgroundHint": "Count time while the app is running, even when its window is not in front (e.g. music in the tray). Not part of screen time",
-    "backgroundTime": "In background"
+    "backgroundTime": "In background",
+    "completedBtn": "I beat it!",
+    "completedBtnHint": "Mark as completed · {{time}} played",
+    "completedBtnHintEmpty": "Mark as completed — it goes into your stats",
+    "completed": "Completed!",
+    "completedOn": "{{date}} · in {{time}} of play",
+    "completedOnNoTime": "{{date}}",
+    "completedUndo": "Undo"
   },
   "games": {
     "favourite": "Favourite game",
@@ -218,7 +225,13 @@
       "fullscreen": "Fullscreen",
       "manual": "Marked manually",
       "demo": "Demo"
-    }
+    },
+    "completedBadge": "Completed",
+    "completedTitle": "Completed games",
+    "completedTotal_one": "{{count}} game",
+    "completedTotal_other": "{{count}} games",
+    "completedInPeriod": "in this period: {{n}}",
+    "completedAvg": "Average time to beat"
   },
   "sites": {
     "total": "Time on websites",

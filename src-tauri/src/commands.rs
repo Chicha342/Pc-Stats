@@ -187,6 +187,14 @@ pub fn set_game(app: AppHandle, state: State<'_, AppState>, id: i64, is_game: bo
 }
 
 #[tauri::command]
+pub fn set_game_completed(app: AppHandle, state: State<'_, AppState>, id: i64, completed: bool) -> CmdResult<()> {
+    let now = chrono::Utc::now().timestamp_millis();
+    state.read(|c, _| crate::db::store::set_completed(c, id, completed, now))?;
+    let _ = app.emit("data-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
 pub fn get_sites(state: State<'_, AppState>, range: DayRange) -> CmdResult<crate::db::sites::SitesSummary> {
     state.read(|c, _| crate::db::sites::summary(c, &Local, &range))
 }

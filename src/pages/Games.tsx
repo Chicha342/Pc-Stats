@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
-import { Gamepad2, Crown, Rocket, Trophy, Library, Timer, CalendarDays } from "lucide-react";
+import { Gamepad2, Crown, Rocket, Trophy, Library, Timer, CalendarDays, Medal } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { PeriodPicker } from "../components/PeriodPicker";
@@ -98,6 +98,14 @@ function GameTile({ g, i, max, live }: { g: GameRow; i: number; max: number; liv
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="truncate text-[15px] font-semibold">{g.name}</span>
+                {g.completedAt !== null && (
+                  <span
+                    title={t("games.completedBadge")}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#22c55e]/15 px-1.5 py-px text-[11px] font-semibold text-[#15803d] dark:text-[#4ade80]"
+                  >
+                    <Medal size={11} /> {t("games.completedBadge")}
+                  </span>
+                )}
                 {live && (
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#34c759]/15 px-1.5 py-px text-[11px] font-semibold text-[#1f8a3b] dark:text-[#4cd964]">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" /> {t("overview.nowActive")}
@@ -132,6 +140,55 @@ function GameTile({ g, i, max, live }: { g: GameRow; i: number; max: number; liv
         </GlassPanel>
       </Link>
     </motion.div>
+  );
+}
+
+/** Games marked "Прошёл": how many, when, and in how many hours. */
+function CompletedPanel({ data }: { data: GamesSummary }) {
+  const { t, i18n } = useTranslation();
+  const fmt = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" });
+  const avg = data.completed.reduce((s, g) => s + g.playMs, 0) / data.completed.length;
+  return (
+    <GlassPanel className="mt-4 p-5">
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-[14px] text-white shadow-lg" style={{ background: "linear-gradient(135deg,#16a34a,#22c55e,#14b8a6)" }}>
+            <Trophy size={22} />
+          </span>
+          <div>
+            <div className="text-[17px] font-semibold tracking-[-0.01em]">{t("games.completedTitle")}</div>
+            <div className="text-[13px] text-[var(--text-2)]">
+              {t("games.completedTotal", { count: data.completed.length })} · {t("games.completedInPeriod", { n: data.completedInRange })}
+            </div>
+          </div>
+        </div>
+        {avg > 0 && (
+          <div className="ml-auto text-right">
+            <div className="text-[12px] text-[var(--text-3)]">{t("games.completedAvg")}</div>
+            <div className="text-[18px] font-bold tabular-nums">{formatDuration(avg)}</div>
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {data.completed.map((g, i) => (
+          <motion.div
+            key={g.id}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 28, delay: Math.min(i, 12) * 0.03 }}
+          >
+            <Link to={`/apps/${g.id}`} className="flex items-center gap-3 rounded-[14px] p-2 transition-colors hover:bg-[var(--control-bg)]">
+              <AppIcon id={g.id} name={g.name} color={GAME_COLOR} hasIcon={g.hasIcon} size={36} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[14px] font-semibold">{g.name}</div>
+                <div className="text-[12px] text-[var(--text-3)]">{fmt.format(g.completedAt)}</div>
+              </div>
+              {g.playMs > 0 && <div className="shrink-0 text-[13px] font-semibold text-[var(--text-2)] tabular-nums">{formatDuration(g.playMs)}</div>}
+            </Link>
+          </motion.div>
+        ))}
+      </div>
+    </GlassPanel>
   );
 }
 
@@ -178,6 +235,8 @@ export default function Games() {
             />
             <Metric icon={Library} label={t("games.count")} value={data ? <AnimatedNumber value={data.games.length} /> : "—"} />
           </div>
+
+          {data && data.completed.length > 0 && <CompletedPanel data={data} />}
 
           <GlassPanel className="mt-4 p-5">
             <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("games.byDay")}</div>

@@ -99,6 +99,12 @@ pub struct AppDetail {
     pub hourly: Vec<i64>,
     pub recent: Vec<SessionRow>,
     pub live: bool,
+    /// When the game was marked as completed.
+    pub completed_at: Option<i64>,
+    /// Play time (all time) up to the completion mark.
+    pub completed_play_ms: Option<i64>,
+    /// Play time over all time.
+    pub all_time_ms: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -264,7 +270,7 @@ pub fn detail<Tz: TimeZone>(
     let meta = conn
         .query_row(
             "SELECT a.id, COALESCE(a.alias, a.display_name), a.display_name, a.alias, a.exe_name, a.exe_path,
-                    a.category_id, c.key, c.color, a.is_game IN (1, 2), a.ignored, a.icon IS NOT NULL, a.first_seen, a.track_background
+                    a.category_id, c.key, c.color, a.is_game IN (1, 2), a.ignored, a.icon IS NOT NULL, a.first_seen, a.track_background, a.completed_at
              FROM apps a LEFT JOIN categories c ON c.id = a.category_id WHERE a.id = ?1",
             [id],
             |r| {
@@ -293,11 +299,22 @@ pub fn detail<Tz: TimeZone>(
                     hourly: vec![0; 24],
                     recent: vec![],
                     live: false,
+                    completed_at: r.get(14)?,
+                    completed_play_ms: None,
+                    all_time_ms: 0,
                 })
             },
         )
         .optional()?;
     let Some(mut d) = meta else { return Ok(None) };
+    d.all_time_ms = conn.query_row("SELECT COALESCE(SUM(ms), 0) FROM daily_app WHERE app_id = ?1", [id], |r| r.get(0))?;
+    if let Some(at) = d.completed_at {
+        d.completed_play_ms = Some(conn.query_row(
+            "SELECT COALESCE(SUM(MIN(end_ms, ?2) - start_ms), 0) FROM sessions WHERE app_id = ?1 AND closed = 1 AND start_ms < ?2",
+            params![id, at],
+            |r| r.get(0),
+        )?);
+    }
 
     let mut daily_map: HashMap<String, i64> = HashMap::new();
     {

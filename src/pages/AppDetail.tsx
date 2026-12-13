@@ -10,6 +10,7 @@ import { HourDistribution } from "../components/HourDistribution";
 import { AppIcon } from "../components/AppIcon";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { Toggle } from "../components/Toggle";
+import { GameCompleted } from "../components/GameCompleted";
 import { useAppDetail, useCategories, useSetAppBackground, useSetGame, useUpdateApp } from "../hooks/useData";
 import { useUi } from "../store/ui";
 import { rangeFor } from "../lib/period";
@@ -217,6 +218,8 @@ export default function AppDetail() {
         </div>
         <PeriodPicker />
       </div>
+
+      {d.isGame && <GameCompleted id={d.id} completedAt={d.completedAt} playMs={d.completedPlayMs} allTimeMs={d.allTimeMs} />}
 
       <div className={`grid grid-cols-2 gap-4 lg:grid-cols-3 ${showBg ? "xl:grid-cols-7" : "xl:grid-cols-6"}`}>
         <Stat icon={Clock3} label={t("apps.total")} value={<AnimatedNumber value={d.ms} format={formatDuration} />} />

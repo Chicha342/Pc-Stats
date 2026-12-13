@@ -209,6 +209,15 @@ pub fn mark_game(conn: &Connection, app_id: i64, source: &str, name: Option<&str
     Ok(n > 0)
 }
 
+/// Marks a game as completed (now) or clears the mark.
+pub fn set_completed(conn: &Connection, app_id: i64, completed: bool, now: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE apps SET completed_at = CASE WHEN ?2 THEN COALESCE(completed_at, ?3) ELSE NULL END WHERE id = ?1",
+        params![app_id, completed, now],
+    )?;
+    Ok(())
+}
+
 /// Manual decision from the UI; sticks (auto-detection never overrides it).
 pub fn set_game_by_user(conn: &Connection, app_id: i64, is_game: bool) -> Result<()> {
     use crate::core::games::{GAME_USER_NO, GAME_USER_YES};

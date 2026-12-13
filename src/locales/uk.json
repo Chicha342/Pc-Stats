@@ -193,7 +193,14 @@
     "isGameHint": "Враховувати на екрані «Ігри». Ручний вибір важливіший за автовизначення",
     "background": "Відстежувати у фоні",
     "backgroundHint": "Рахувати час, поки застосунок запущений, навіть якщо вікно не на передньому плані (наприклад, музика в треї). Не входить до екранного часу",
-    "backgroundTime": "У фоні"
+    "backgroundTime": "У фоні",
+    "completedBtn": "Пройшов гру!",
+    "completedBtnHint": "Позначити як пройдену · награно {{time}}",
+    "completedBtnHintEmpty": "Позначити як пройдену — потрапить у статистику",
+    "completed": "Пройдено!",
+    "completedOn": "{{date}} · за {{time}} гри",
+    "completedOnNoTime": "{{date}}",
+    "completedUndo": "Скасувати"
   },
   "games": {
     "favourite": "Улюблена гра",
@@ -218,7 +225,15 @@
       "fullscreen": "Повноекранний режим",
       "manual": "Позначено вручну",
       "demo": "Демо"
-    }
+    },
+    "completedBadge": "Пройдено",
+    "completedTitle": "Пройдені ігри",
+    "completedTotal_one": "{{count}} гра",
+    "completedTotal_few": "{{count}} гри",
+    "completedTotal_many": "{{count}} ігор",
+    "completedTotal_other": "{{count}} гри",
+    "completedInPeriod": "за період: {{n}}",
+    "completedAvg": "У середньому до проходження"
   },
   "sites": {
     "total": "Час на сайтах",

@@ -58,6 +58,8 @@ pub struct ExApp {
     pub game_source: Option<String>,
     #[serde(default)]
     pub ignored: bool,
+    #[serde(default)]
+    pub completed_at: Option<i64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -113,7 +115,7 @@ pub fn export(conn: &Connection, now_ms: i64) -> Result<Export> {
         })?,
         apps: all(
             conn,
-            "SELECT a.id, a.exe_path, a.display_name, a.alias, c.key, a.is_game, a.game_source, a.ignored
+            "SELECT a.id, a.exe_path, a.display_name, a.alias, c.key, a.is_game, a.game_source, a.ignored, a.completed_at
              FROM apps a LEFT JOIN categories c ON c.id = a.category_id ORDER BY a.id",
             |r| {
                 Ok(ExApp {
@@ -125,6 +127,7 @@ pub fn export(conn: &Connection, now_ms: i64) -> Result<Export> {
                     is_game: r.get(5)?,
                     game_source: r.get(6)?,
                     ignored: r.get(7)?,
+                    completed_at: r.get(8)?,
                 })
             },
         )?,
@@ -218,13 +221,18 @@ pub fn import<Tz: TimeZone>(conn: &mut Connection, tz: &Tz, ex: &Export, now_ms:
         }
         let existing: Option<i64> = tx.query_row("SELECT id FROM apps WHERE exe_path = ?1", [&a.exe_path], |r| r.get(0)).optional()?;
         let id = match existing {
-            Some(id) => id,
+            Some(id) => {
+                if a.completed_at.is_some() {
+                    tx.execute("UPDATE apps SET completed_at = COALESCE(completed_at, ?2) WHERE id = ?1", params![id, a.completed_at])?;
+                }
+                id
+            }
             None => {
                 let exe_name = a.exe_path.rsplit(['\\', '/']).next().unwrap_or(&a.exe_path).to_string();
                 tx.execute(
-                    "INSERT INTO apps (exe_path, exe_name, display_name, alias, category_id, is_game, game_source, ignored, first_seen, last_seen)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
-                    params![a.exe_path, exe_name, a.display_name, a.alias, cat_id(&a.category)?, a.is_game.clamp(0, 3), a.game_source, a.ignored, now_ms],
+                    "INSERT INTO apps (exe_path, exe_name, display_name, alias, category_id, is_game, game_source, ignored, first_seen, last_seen, completed_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10)",
+                    params![a.exe_path, exe_name, a.display_name, a.alias, cat_id(&a.category)?, a.is_game.clamp(0, 3), a.game_source, a.ignored, now_ms, a.completed_at],
                 )?;
                 st.apps += 1;
                 tx.last_insert_rowid()
@@ -655,7 +663,7 @@ mod tests {
         let ex = Export {
             format: FORMAT.into(),
             version: 1,
-            apps: vec![ExApp { id: 7, exe_path: r"C:\a\a.exe".into(), display_name: "A".into(), alias: None, category: Some("nope".into()), is_game: 9, game_source: None, ignored: false }],
+            apps: vec![ExApp { id: 7, exe_path: r"C:\a\a.exe".into(), display_name: "A".into(), alias: None, category: Some("nope".into()), is_game: 9, game_source: None, ignored: false, completed_at: None }],
             sessions: vec![(7, now - 100, now - 200, None), (7, now - 3 * 86_400_000, now, None), (8, now - 1000, now, None), (7, now - 60_000, now, Some("x".into()))],
             ..Default::default()
         };

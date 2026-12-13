@@ -140,6 +140,7 @@ pub fn run() {
             commands::has_background,
             commands::get_music,
             commands::get_music_artist,
+            commands::set_game_completed,
             commands::get_report,
             commands::get_calendar,
             commands::get_years,

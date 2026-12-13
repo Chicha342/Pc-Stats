@@ -99,6 +99,9 @@ export interface AppDetail {
   hourly: number[];
   recent: SessionRow[];
   live: boolean;
+  completedAt: number | null;
+  completedPlayMs: number | null;
+  allTimeMs: number;
 }
 
 export interface Category {
@@ -175,6 +178,15 @@ export interface GameRow {
   longestMs: number;
   daysActive: number;
   lastPlayed: number;
+  completedAt: number | null;
+}
+
+export interface CompletedGame {
+  id: number;
+  name: string;
+  hasIcon: boolean;
+  completedAt: number;
+  playMs: number;
 }
 
 export interface LongestPlay {
@@ -192,6 +204,8 @@ export interface GamesSummary {
   daily: DayPoint[];
   longest: LongestPlay | null;
   liveGameId: number | null;
+  completed: CompletedGame[];
+  completedInRange: number;
 }
 
 export interface SiteRow {
@@ -465,6 +479,7 @@ export const api = {
   hasBackground: () => invoke<boolean>("has_background"),
   games: (range: DayRange) => invoke<GamesSummary>("get_games", { range }),
   setGame: (id: number, isGame: boolean) => invoke<void>("set_game", { id, isGame }),
+  setGameCompleted: (id: number, completed: boolean) => invoke<void>("set_game_completed", { id, completed }),
   setAppBackground: (id: number, on: boolean) => invoke<void>("set_app_background", { id, on }),
   overview: () => invoke<Overview>("get_overview"),
   apps: (range: DayRange) => invoke<AppsSummary>("get_apps", { range }),

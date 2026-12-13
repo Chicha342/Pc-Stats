@@ -193,7 +193,14 @@
     "isGameHint": "Учитывать на экране «Игры». Ручной выбор важнее автоопределения",
     "background": "Отслеживать в фоне",
     "backgroundHint": "Считать время, пока приложение запущено, даже если окно не на переднем плане (например, музыка в трее). Не входит в экранное время",
-    "backgroundTime": "В фоне"
+    "backgroundTime": "В фоне",
+    "completedBtn": "Прошёл игру!",
+    "completedBtnHint": "Отметить как пройденную · наиграно {{time}}",
+    "completedBtnHintEmpty": "Отметить как пройденную — попадёт в статистику",
+    "completed": "Пройдено!",
+    "completedOn": "{{date}} · за {{time}} игры",
+    "completedOnNoTime": "{{date}}",
+    "completedUndo": "Отменить"
   },
   "games": {
     "favourite": "Любимая игра",
@@ -218,7 +225,15 @@
       "fullscreen": "Полноэкранный режим",
       "manual": "Отмечено вручную",
       "demo": "Демо"
-    }
+    },
+    "completedBadge": "Пройдено",
+    "completedTitle": "Пройденные игры",
+    "completedTotal_one": "{{count}} игра",
+    "completedTotal_few": "{{count}} игры",
+    "completedTotal_many": "{{count}} игр",
+    "completedTotal_other": "{{count}} игры",
+    "completedInPeriod": "за период: {{n}}",
+    "completedAvg": "В среднем до прохождения"
   },
   "sites": {
     "total": "Время на сайтах",

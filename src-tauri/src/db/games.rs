@@ -26,6 +26,19 @@ pub struct GameRow {
     pub longest_ms: i64,
     pub days_active: i64,
     pub last_played: i64,
+    pub completed_at: Option<i64>,
+}
+
+/// A game the user marked as completed (all time, newest first).
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct CompletedGame {
+    pub id: i64,
+    pub name: String,
+    pub has_icon: bool,
+    pub completed_at: i64,
+    /// Play time up to the completion mark.
+    pub play_ms: i64,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -48,6 +61,9 @@ pub struct GamesSummary {
     pub daily: Vec<DayPoint>,
     pub longest: Option<LongestPlay>,
     pub live_game_id: Option<i64>,
+    pub completed: Vec<CompletedGame>,
+    /// Games completed within the range.
+    pub completed_in_range: i64,
 }
 
 pub fn summary<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &DayRange, live: Option<LiveSession>) -> Result<GamesSummary> {
@@ -63,7 +79,7 @@ pub fn summary<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &DayRange, live:
     let mut meta: HashMap<i64, GameRow> = HashMap::new();
     {
         let mut st = conn.prepare_cached(
-            "SELECT a.id, COALESCE(a.alias, a.display_name), a.game_source, c.color, a.icon IS NOT NULL
+            "SELECT a.id, COALESCE(a.alias, a.display_name), a.game_source, c.color, a.icon IS NOT NULL, a.completed_at
              FROM apps a LEFT JOIN categories c ON c.id = a.category_id
              WHERE a.is_game IN (?1, ?2) AND a.ignored = 0",
         )?;
@@ -79,6 +95,7 @@ pub fn summary<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &DayRange, live:
                 longest_ms: 0,
                 days_active: 0,
                 last_played: 0,
+                completed_at: r.get(5)?,
             })
         })?;
         for row in rows {
@@ -161,7 +178,24 @@ pub fn summary<Tz: TimeZone>(conn: &Connection, tz: &Tz, range: &DayRange, live:
             .sum::<i64>();
     }
 
+    let completed: Vec<CompletedGame> = {
+        let mut st = conn.prepare_cached(
+            "SELECT a.id, COALESCE(a.alias, a.display_name), a.icon IS NOT NULL, a.completed_at,
+                    (SELECT COALESCE(SUM(MIN(s.end_ms, a.completed_at) - s.start_ms), 0) FROM sessions s
+                     WHERE s.app_id = a.id AND s.closed = 1 AND s.start_ms < a.completed_at)
+             FROM apps a WHERE a.completed_at IS NOT NULL AND a.is_game IN (?1, ?2) AND a.ignored = 0
+             ORDER BY a.completed_at DESC",
+        )?;
+        let rows = st.query_map(params![GAME_AUTO, GAME_USER_YES], |r| {
+            Ok(CompletedGame { id: r.get(0)?, name: r.get(1)?, has_icon: r.get(2)?, completed_at: r.get(3)?, play_ms: r.get(4)? })
+        })?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let completed_in_range = completed.iter().filter(|g| g.completed_at >= from_ms && g.completed_at < to_ms).count() as i64;
+
     Ok(GamesSummary {
+        completed,
+        completed_in_range,
         total_ms: games.iter().map(|g| g.ms).sum(),
         screen_ms,
         plays: total_plays,
@@ -209,6 +243,21 @@ mod tests {
         assert_eq!((l.game_id, l.ms), (cs, 115 * 60_000));
         assert_eq!(s.screen_ms, (60 + 55 + 30 + 60 + 180) * 60_000);
         assert_eq!(s.daily[1].ms, 90 * 60_000);
+        assert!(s.completed.is_empty());
+
+        // "Прошёл" on day 2 at 20:15: play time counts up to the mark.
+        store::set_completed(&c, cs, true, at(2, 20, 15)).unwrap();
+        store::set_completed(&c, cs, true, at(3, 0, 0)).unwrap(); // a second click keeps the first date
+        let s = summary(&c, &tz, &r, None).unwrap();
+        assert_eq!(s.completed.len(), 1);
+        assert_eq!((s.completed[0].id, s.completed[0].completed_at), (cs, at(2, 20, 15)));
+        assert_eq!(s.completed[0].play_ms, (60 + 55 + 15) * 60_000);
+        assert_eq!(s.completed_in_range, 1);
+        assert_eq!(s.games[0].completed_at, Some(at(2, 20, 15)));
+        let d = crate::db::apps::detail(&c, &tz, cs, &r, None).unwrap().unwrap();
+        assert_eq!(d.completed_play_ms, Some((60 + 55 + 15) * 60_000));
+        store::set_completed(&c, cs, false, 0).unwrap();
+        assert!(summary(&c, &tz, &r, None).unwrap().completed.is_empty());
     }
 
     #[test]
