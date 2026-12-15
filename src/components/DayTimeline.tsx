@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { AppWindow, ChevronRight, Gamepad2, Globe, Music2, Lock, MonitorDot, Coffee, ZoomOut } from "lucide-react";
+import { ChevronRight, ZoomOut } from "lucide-react";
 import type { Segment, Timeline } from "../lib/api";
 import { formatDuration } from "../lib/format";
 import { buildBlocks, type Section } from "../lib/timelineBlocks";
@@ -25,7 +25,6 @@ const BUCKET_PX = 4;
 type Zoom = "active" | "day";
 
 function Lane({
-  icon: Icon,
   label,
   segs,
   t0,
@@ -39,7 +38,6 @@ function Lane({
   appId,
   small,
 }: {
-  icon?: typeof Globe;
   label: string;
   segs: Segment[];
   t0: number;
@@ -51,7 +49,7 @@ function Lane({
   /** Set together with onToggle: the label becomes a disclosure button. */
   expanded?: boolean;
   onToggle?: () => void;
-  /** Per-app row: app icon instead of a lucide icon. */
+  /** Per-app row: shows the icon of the app. */
   appId?: number;
   small?: boolean;
 }) {
@@ -66,7 +64,7 @@ function Lane({
           onClick={onToggle}
           onPointerDown={(e) => e.stopPropagation()}
           aria-expanded={expanded}
-          className="-ml-1 flex w-[116px] shrink-0 cursor-pointer items-center gap-2 rounded-[8px] py-1 pl-1 text-[13px] font-medium text-[var(--text-2)] hover:bg-[var(--control-bg)] hover:text-[var(--text-1)]"
+          className="-ml-1 flex w-[116px] shrink-0 cursor-pointer items-center gap-2 rounded-[8px] py-1 pl-1 text-[14px] text-ink-2 hover:bg-etch-soft hover:text-ink"
         >
           {/* The chevron takes the icon's place, so the label keeps its width. */}
           <ChevronRight size={14} className={`shrink-0 transition-transform duration-200 ${expanded ? "rotate-90" : ""}`} />
@@ -74,22 +72,18 @@ function Lane({
         </button>
       ) : (
         <div
-          className={`flex w-28 shrink-0 items-center gap-2 font-medium text-[var(--text-2)] ${small ? "text-[12px]" : "text-[13px]"}`}
+          className={`flex w-28 shrink-0 items-center gap-2 text-ink-2 ${small ? "text-[13px]" : "text-[14px]"}`}
           title={small ? label : undefined}
         >
-          {appId !== undefined ? <AppIcon id={appId} name={label} color={segs[0]?.color} hasIcon size={16} /> : Icon && <Icon size={14} />}
+          {appId !== undefined && <AppIcon id={appId} name={label} color={segs[0]?.color} hasIcon size={18} />}
           <span className="truncate">{label}</span>
         </div>
       )}
-      <div
-        className={`relative flex-1 bg-[var(--control-bg)] ring-1 ring-[var(--hairline)] ${small ? "h-6 rounded-[8px]" : "h-8 rounded-[10px]"}`}
-      >
+      <div className={`relative flex-1 overflow-hidden bg-wall ${small ? "h-5 rounded-[5px]" : "h-9 rounded-[8px]"}`}>
         {blocks.map((b) => (
           <div
             key={b.start}
-            className={`absolute flex overflow-hidden shadow-[0_1px_6px_-1px_rgba(0,0,0,0.35)] ${
-              small ? "top-[4px] bottom-[4px] rounded-[5px]" : "top-[5px] bottom-[5px] rounded-[7px]"
-            }`}
+            className="absolute inset-y-0 flex overflow-hidden rounded-[2px]"
             style={{ left: `${pct(b.start)}%`, width: `max(4px, ${pct(b.end) - pct(b.start)}%)` }}
           >
             {b.sections.map((s, i) => (
@@ -100,13 +94,13 @@ function Lane({
                 onPointerEnter={(e) => onTip({ x: e.clientX, y: e.clientY, sec: s, label: tipLabel })}
                 onPointerMove={(e) => onTip({ x: e.clientX, y: e.clientY, sec: s, label: tipLabel })}
                 onPointerLeave={() => onTip(null)}
-                className="h-full transition-[filter] hover:brightness-125"
+                className="h-full transition-[filter] hover:brightness-110"
                 style={{
                   width: `${((s.end - s.start) / (b.end - b.start)) * 100}%`,
                   background: striped
                     ? `repeating-linear-gradient(135deg, ${s.color} 0 5px, color-mix(in oklab, ${s.color} 55%, transparent) 5px 10px)`
-                    : `linear-gradient(180deg, color-mix(in oklab, ${s.color} 82%, white), ${s.color} 55%)`,
-                  boxShadow: i > 0 ? "inset 1px 0 0 rgba(0,0,0,0.25)" : undefined,
+                    : s.color,
+                  boxShadow: i > 0 ? "inset 1px 0 0 var(--ground)" : undefined,
                 }}
               />
             ))}
@@ -118,7 +112,7 @@ function Lane({
 }
 
 /** A lane that opens into one row per app (most used in the visible range first). */
-function GroupLane(props: { icon: typeof Globe; label: string; segs: Segment[]; t0: number; t1: number; buckets: number; onTip: (t: Tip | null) => void }) {
+function GroupLane(props: { label: string; segs: Segment[]; t0: number; t1: number; buckets: number; onTip: (t: Tip | null) => void }) {
   const { t } = useTranslation();
   const { segs, t0, t1, buckets, onTip } = props;
   const [open, setOpen] = useState(false);
@@ -159,7 +153,7 @@ function GroupLane(props: { icon: typeof Globe; label: string; segs: Segment[]; 
                     type="button"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setAll((v) => !v)}
-                    className="cursor-pointer text-[12px] font-medium text-[var(--accent)] hover:underline"
+                    className="cursor-pointer link text-[13px]"
                   >
                     {all ? t("calendar.appsFewer") : t("calendar.appsAll", { n: rows.length })}
                   </button>
@@ -188,7 +182,7 @@ function activeWindow(data: Timeline): [number, number] | null {
 }
 
 /** 24-hour (or zoomed) timeline of one day: apps, websites, music, background apps, AFK; lock markers. */
-export function DayTimeline({ data }: { data: Timeline }) {
+export function DayTimeline({ data, none }: { data: Timeline; /** Stands here on a day without records. */ none: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   const [tip, setTip] = useState<Tip | null>(null);
   const [zoom, setZoom] = useState<Zoom>("active");
@@ -245,16 +239,16 @@ export function DayTimeline({ data }: { data: Timeline }) {
   return (
     <div className="relative">
       {empty ? (
-        <p className="py-6 text-center text-[14px] text-[var(--text-2)]">{t("calendar.noData")}</p>
+        none
       ) : (
         <>
           {(canZoom || custom) && (
-            <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
-              <span className="text-[12px] text-[var(--text-3)]">{t("calendar.zoomHint")}</span>
+            <div className="mb-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+              <span className="t-note mr-auto">{t("calendar.zoomHint")}</span>
               {custom && (
                 <button
                   onClick={() => setCustom(null)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--control-bg)] px-3 text-[13px] font-medium ring-1 ring-[var(--hairline)] hover:text-[var(--text-1)]"
+                  className="btn"
                 >
                   <ZoomOut size={14} /> {t("calendar.zoomReset")}
                 </button>
@@ -278,7 +272,7 @@ export function DayTimeline({ data }: { data: Timeline }) {
               lanes.current = el;
               setLaneEl(el);
             }}
-            className="relative cursor-crosshair space-y-2.5 select-none"
+            className="relative cursor-crosshair space-y-2 select-none"
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
@@ -286,46 +280,42 @@ export function DayTimeline({ data }: { data: Timeline }) {
           >
             {drag && (
               <div
-                className="pointer-events-none absolute top-0 bottom-7 z-10 rounded-[8px] bg-[var(--accent)]/20 ring-1 ring-[var(--accent)]"
+                className="pointer-events-none absolute top-0 bottom-9 z-10 rounded-[4px] bg-liquid/20 ring-1 ring-liquid"
                 style={{
                   left: `calc(${LABEL_PX}px + ${Math.min(...drag)} * (100% - ${LABEL_PX}px))`,
                   width: `calc(${Math.abs(drag[1] - drag[0])} * (100% - ${LABEL_PX}px))`,
                 }}
               />
             )}
-            <GroupLane icon={AppWindow} label={t("calendar.apps")} segs={data.apps} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
+            <GroupLane label={t("calendar.apps")} segs={data.apps} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
             {(data.games ?? []).length > 0 && (
-              <GroupLane icon={Gamepad2} label={t("calendar.games")} segs={data.games} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
+              <GroupLane label={t("calendar.games")} segs={data.games} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />
             )}
-            {data.sites.length > 0 && <Lane icon={Globe} label={t("calendar.sites")} segs={data.sites} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
-            {data.music.length > 0 && <Lane icon={Music2} label={t("calendar.music")} segs={data.music} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
+            {data.sites.length > 0 && <Lane label={t("calendar.sites")} segs={data.sites} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
+            {data.music.length > 0 && <Lane label={t("calendar.music")} segs={data.music} t0={t0} t1={t1} buckets={buckets} onTip={setTip} />}
             {data.background.length > 0 && (
-              <Lane icon={MonitorDot} label={t("calendar.background")} segs={data.background} t0={t0} t1={t1} buckets={buckets} onTip={setTip} striped />
+              <Lane label={t("calendar.background")} segs={data.background} t0={t0} t1={t1} buckets={buckets} onTip={setTip} striped />
             )}
             {data.afk.length > 0 && (
-              <Lane icon={Coffee} label={t("calendar.afk")} segs={data.afk} t0={t0} t1={t1} buckets={buckets} onTip={setTip} tipLabel={t("calendar.afk")} />
+              <Lane label={t("calendar.afk")} segs={data.afk} t0={t0} t1={t1} buckets={buckets} onTip={setTip} tipLabel={t("calendar.afk")} />
             )}
             <div className="flex items-center gap-3">
-              <div className="flex w-28 shrink-0 items-center gap-2 text-[13px] text-[var(--text-3)]">
-                {locks.length > 0 && (
-                  <>
-                    <Lock size={13} /> {t("calendar.locks")}
-                  </>
-                )}
+              <div className="flex w-28 shrink-0 items-center gap-2 text-[14px] text-ink-2">
+                {locks.length > 0 && t("calendar.locks")}
               </div>
-              <div className="relative h-5 flex-1">
+              <div className="relative h-7 flex-1">
                 {locks.map(([ts], i) => (
                   <span
                     key={i}
                     title={fmtTime(ts, i18n.language)}
-                    className="absolute top-0 h-2 w-[2px] rounded-full bg-[var(--text-3)]"
+                    className="absolute top-0 h-2.5 w-[2px] rounded-full bg-ink"
                     style={{ left: `${((ts - t0) / span) * 100}%` }}
                   />
                 ))}
                 {ticks.map((ms, i) => (
                   <span
                     key={ms}
-                    className={`absolute top-1.5 text-[11px] text-[var(--text-3)] tabular-nums ${
+                    className={`absolute t-scale top-3.5 ${
                       ms === t0 ? "" : i === ticks.length - 1 && ms === t1 ? "-translate-x-full" : "-translate-x-1/2"
                     }`}
                     style={{ left: `${((ms - t0) / span) * 100}%` }}
@@ -340,10 +330,9 @@ export function DayTimeline({ data }: { data: Timeline }) {
       )}
       {tip &&
         createPortal(
-          // Portal + inline position: `.glass` forces position:relative, and the animated
-          // (transformed) card would also turn `fixed` into "relative to the card".
+          // Portal: the blocks clip what sticks out of them.
           <div
-            className="glass glass-strong pointer-events-none z-50 max-w-72 rounded-[14px] px-3 py-2 text-[13px]"
+            className="tip max-w-72"
             style={{ position: "fixed", left: Math.min(tip.x + 14, window.innerWidth - 300), top: tip.y + 14 }}
           >
             {tip.sec.items.length > 0 ? (
@@ -351,17 +340,17 @@ export function DayTimeline({ data }: { data: Timeline }) {
                 {tip.sec.items.slice(0, 4).map(([name, ms]) => (
                   <li key={name} className="flex justify-between gap-4">
                     <span className="truncate font-semibold">{name}</span>
-                    <span className="shrink-0 text-[var(--text-2)] tabular-nums">{formatDuration(ms)}</span>
+                    <span className="t-num shrink-0 text-ink-2">{formatDuration(ms)}</span>
                   </li>
                 ))}
-                {tip.sec.items.length > 4 && <li className="text-[var(--text-3)]">+{tip.sec.items.length - 4}</li>}
+                {tip.sec.items.length > 4 && <li className="text-ink-3">+{tip.sec.items.length - 4}</li>}
               </ul>
             ) : (
               <div className="font-semibold">{tip.label}</div>
             )}
-            <div className="mt-1 text-[var(--text-2)] tabular-nums">
+            <div className="t-num mt-1 text-ink-2">
               {fmtTime(tip.sec.start, i18n.language)}–{fmtTime(tip.sec.end, i18n.language)}
-              {tip.sec.items.length !== 1 && ` · ${formatDuration(tip.sec.ms)}`}
+              {tip.sec.items.length !== 1 && `, ${formatDuration(tip.sec.ms)}`}
             </div>
           </div>,
           document.body,

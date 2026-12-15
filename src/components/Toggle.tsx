@@ -1,5 +1,3 @@
-import { motion } from "framer-motion";
-
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
@@ -7,15 +5,9 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${
-        checked ? "bg-[#34c759]" : "bg-[var(--control-bg)] ring-1 ring-[var(--hairline)]"
-      }`}
+      className={`relative h-7 w-12 shrink-0 rounded-full ring-1 ring-inset transition-colors ${checked ? "bg-liquid ring-transparent" : "bg-wall ring-ink-3"}`}
     >
-      <motion.span
-        className="absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.2)]"
-        animate={{ left: checked ? 22 : 2 }}
-        transition={{ type: "spring", stiffness: 600, damping: 35 }}
-      />
+      <span className={`absolute top-1 left-1 h-5 w-5 rounded-full transition-transform duration-150 ${checked ? "translate-x-5 bg-on-liquid" : "bg-ink-3"}`} />
     </button>
   );
 }

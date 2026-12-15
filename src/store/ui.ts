@@ -3,10 +3,14 @@ import { persist } from "zustand/middleware";
 import type { Period } from "../lib/period";
 
 export type ThemeMode = "light" | "dark" | "auto";
+/** Colour profile: src/styles/accents.css. */
+export const ACCENTS = ["green", "ocean", "amethyst", "garnet", "gold"] as const;
+export type Accent = (typeof ACCENTS)[number];
 export type Lang = "ru" | "uk" | "en";
 
 interface UiState {
   theme: ThemeMode;
+  accent: Accent;
   lang: Lang;
   reduceTransparency: boolean;
   period: Period;
@@ -19,17 +23,19 @@ interface UiState {
   setBackground: (v: Partial<Pick<UiState, "bgVersion" | "bgBlur" | "bgDim">>) => void;
   setPeriod: (p: Period) => void;
   setTheme: (t: ThemeMode) => void;
+  setAccent: (a: Accent) => void;
   setLang: (l: Lang) => void;
   setReduceTransparency: (v: boolean) => void;
 }
 
 /**
- * UI-only preferences (theme, language, transparency), kept in the webview's localStorage.
+ * UI-only preferences (theme, colour, language, transparency), kept in the webview's localStorage.
  */
 export const useUi = create<UiState>()(
   persist(
     (set) => ({
       theme: "auto",
+      accent: "green",
       lang: "ru",
       reduceTransparency: false,
       period: "week",
@@ -39,6 +45,7 @@ export const useUi = create<UiState>()(
       setBackground: (v) => set(v),
       setPeriod: (period) => set({ period }),
       setTheme: (theme) => set({ theme }),
+      setAccent: (accent) => set({ accent }),
       setLang: (lang) => set({ lang }),
       setReduceTransparency: (reduceTransparency) => set({ reduceTransparency }),
     }),

@@ -2,18 +2,21 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus, Flame, Trophy, Pencil, Trash2, Monitor, Globe, Target, ShieldAlert, Bell, BellOff, X, Check } from "lucide-react";
-import { PageHeader } from "../components/PageHeader";
-import { GlassPanel } from "../components/GlassPanel";
+import { Bell, BellOff, Globe, Monitor, Pencil, Plus, Target, Trash2, X } from "lucide-react";
+import { AppIcon } from "../components/AppIcon";
+import { ScreenControls } from "../components/Shell";
+import { GoalBar, goalColor } from "../components/GoalBar";
+import { EmptyState, Guide } from "../components/EmptyState";
+import { Hero } from "../components/Page";
+import { ProductivityGauge } from "../components/ProductivityGauge";
+import { Dur } from "../components/Reading";
 import { Segmented } from "../components/Segmented";
 import { Toggle } from "../components/Toggle";
-import { AppIcon } from "../components/AppIcon";
-import { ProductivityCard } from "../components/ProductivityCard";
+import { useRise } from "../components/Chart";
 import { useDeleteGoal, useGoals, useGoalTargets, useProductivity, useSaveGoal } from "../hooks/useData";
 import type { GoalInput, GoalScope, GoalStatus, GoalTarget } from "../lib/api";
 import { formatDuration } from "../lib/format";
 import { dayKey, parseDay, rangeFor } from "../lib/period";
-import { isTauri } from "../lib/tauri";
 
 const ALL_DAYS = 127;
 const WORKDAYS = 0b0011111;
@@ -37,32 +40,31 @@ function useGoalText() {
   return { name, days };
 }
 
-function progressColor(g: GoalStatus) {
-  const p = g.todayMs / (g.minutes * 60_000);
-  if (g.kind === "goal") return p >= 1 ? "#1fbf7a" : "var(--accent)";
-  return p > 1 ? "#ff4d6d" : p >= 0.8 ? "#ff9f0a" : "#1fbf7a";
-}
-
-function TargetIcon({ g, size = 40 }: { g: Pick<GoalStatus, "scope" | "targetId" | "targetName" | "targetColor" | "targetHasIcon"> & { kind?: string }; size?: number }) {
-  if (g.scope === "app" && g.targetId != null)
-    return <AppIcon id={g.targetId} name={g.targetName ?? "?"} color={g.targetColor} hasIcon={g.targetHasIcon} size={size} />;
+function TargetIcon({ g, size = 40 }: { g: Pick<GoalStatus, "scope" | "targetId" | "targetName" | "targetColor" | "targetHasIcon">; size?: number }) {
+  if (g.scope === "app" && g.targetId != null) return <AppIcon id={g.targetId} name={g.targetName ?? "?"} color={g.targetColor} hasIcon={g.targetHasIcon} size={size} />;
   const Icon = g.scope === "site" ? Globe : g.scope === "total" ? Monitor : Target;
   return (
-    <div className="grid shrink-0 place-items-center rounded-[12px] text-white" style={{ width: size, height: size, background: g.targetColor ?? "linear-gradient(135deg,#6a5cff,#d35bf5)" }}>
-      <Icon size={size * 0.48} />
-    </div>
+    <span className="grid shrink-0 place-items-center rounded-[11px] text-ink" style={{ width: size, height: size, background: `color-mix(in srgb, ${g.targetColor ?? "var(--liquid)"} 32%, var(--ground))` }}>
+      <Icon size={size * 0.5} strokeWidth={1.9} />
+    </span>
   );
 }
 
-function GoalCard({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
+const HISTORY: Record<GoalStatus["history"][number]["state"], string> = {
+  met: "var(--liquid)",
+  missed: "var(--over)",
+  today: "transparent",
+  off: "var(--wall)",
+  before: "transparent",
+};
+
+function GoalItem({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
   const { t, i18n } = useTranslation();
   const { name, days } = useGoalText();
   const save = useSaveGoal();
   const del = useDeleteGoal();
   const [confirm, setConfirm] = useState(false);
   const target = g.minutes * 60_000;
-  const pct = Math.min(1, g.todayMs / target);
-  const color = progressColor(g);
   const left = target - g.todayMs;
   const status = !g.enabled
     ? t("goals.disabled")
@@ -75,97 +77,104 @@ function GoalCard({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
         : left > 0
           ? t("goals.leftGoal", { v: formatDuration(left) })
           : t("goals.done");
+  const color = goalColor(g);
   const fmtDay = (k: string) => new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short" }).format(parseDay(k));
   const input: GoalInput = { kind: g.kind, scope: g.scope, targetId: g.targetId, minutes: g.minutes, weekdays: g.weekdays, notify: g.notify, enabled: g.enabled };
 
   return (
-    <motion.div layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }}>
-      <GlassPanel className={`p-5 ${g.enabled ? "" : "opacity-60"}`}>
-        <div className="flex items-start gap-3">
-          <TargetIcon g={g} />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase ${
-                  g.kind === "limit" ? "bg-[#ff4d6d]/14 text-[#c81e45] dark:text-[#ff8aa0]" : "bg-[#1fbf7a]/14 text-[#0c7a4c] dark:text-[#6ee7b0]"
-                }`}
-              >
-                {g.kind === "limit" ? <ShieldAlert size={11} /> : <Target size={11} />} {t(`goals.kind.${g.kind}`)}
-              </span>
-              <span className="truncate text-[16px] font-semibold">{name(g)}</span>
-            </div>
-            <div className="mt-0.5 text-[13px] text-[var(--text-2)]">
-              {t(g.kind === "limit" ? "goals.atMost" : "goals.atLeast", { v: formatDuration(target) })} · {days(g.weekdays)}
-            </div>
+    <motion.li layout="position" exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="plate">
+      <div className="flex items-start gap-3.5">
+        <TargetIcon g={g} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2.5">
+            <h3 className="truncate text-[17px] font-semibold">{name(g)}</h3>
+            <span className="shrink-0 text-[14px] text-ink-2">{t(`goals.kind.${g.kind}`)}</span>
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => save.mutate({ id: g.id, goal: { ...input, notify: !g.notify } })}
-              aria-label={t(g.notify ? "goals.notifyOff" : "goals.notifyOn")}
-              title={t(g.notify ? "goals.notifyOff" : "goals.notifyOn")}
-              className="grid h-8 w-8 place-items-center rounded-full text-[var(--text-2)] hover:bg-[var(--control-bg)]"
-            >
-              {g.notify ? <Bell size={16} /> : <BellOff size={16} />}
-            </button>
-            <button onClick={onEdit} aria-label={t("goals.edit")} title={t("goals.edit")} className="grid h-8 w-8 place-items-center rounded-full text-[var(--text-2)] hover:bg-[var(--control-bg)]">
-              <Pencil size={16} />
-            </button>
-            {confirm ? (
-              <button onClick={() => del.mutate(g.id)} className="h-8 rounded-full bg-[#ff4d6d] px-3 text-[13px] font-semibold text-white">
-                {t("goals.confirmDelete")}
-              </button>
-            ) : (
-              <button onClick={() => setConfirm(true)} onBlur={() => setTimeout(() => setConfirm(false), 200)} aria-label={t("goals.delete")} title={t("goals.delete")} className="grid h-8 w-8 place-items-center rounded-full text-[var(--text-2)] hover:bg-[var(--control-bg)]">
-                <Trash2 size={16} />
-              </button>
-            )}
-            <Toggle label={t("goals.enabled")} checked={g.enabled} onChange={(v) => save.mutate({ id: g.id, goal: { ...input, enabled: v } })} />
+          <div className="t-note">
+            {t(g.kind === "limit" ? "goals.atMost" : "goals.atLeast", { v: formatDuration(target) })}, {days(g.weekdays)}
           </div>
         </div>
+        <div className="flex items-center">
+          <button
+            onClick={() => save.mutate({ id: g.id, goal: { ...input, notify: !g.notify } })}
+            aria-label={t(g.notify ? "goals.notifyOff" : "goals.notifyOn")}
+            title={t(g.notify ? "goals.notifyOff" : "goals.notifyOn")}
+            className="icon-btn"
+          >
+            {g.notify ? <Bell size={17} strokeWidth={1.9} /> : <BellOff size={17} strokeWidth={1.9} />}
+          </button>
+          <button onClick={onEdit} aria-label={t("goals.edit")} title={t("goals.edit")} className="icon-btn">
+            <Pencil size={17} strokeWidth={1.9} />
+          </button>
+          {confirm ? (
+            <button onClick={() => del.mutate(g.id)} className="btn btn-danger">
+              {t("goals.confirmDelete")}
+            </button>
+          ) : (
+            <button onClick={() => setConfirm(true)} onBlur={() => setTimeout(() => setConfirm(false), 200)} aria-label={t("goals.delete")} title={t("goals.delete")} className="icon-btn">
+              <Trash2 size={17} strokeWidth={1.9} />
+            </button>
+          )}
+          <span className="ml-2">
+            <Toggle label={t("goals.enabled")} checked={g.enabled} onChange={(v) => save.mutate({ id: g.id, goal: { ...input, enabled: v } })} />
+          </span>
+        </div>
+      </div>
 
+      <div className={g.enabled ? "" : "opacity-55"}>
         <div className="mt-4 flex items-baseline justify-between gap-3">
-          <div className="text-[22px] font-bold tracking-[-0.02em] tabular-nums">
-            {formatDuration(g.todayMs)} <span className="text-[14px] font-medium text-[var(--text-3)]">/ {formatDuration(target)}</span>
+          <div className="t-num text-[32px] leading-none font-light">
+            <Dur ms={g.todayMs} /> <span className="text-[17px] font-normal text-ink-2">/ {formatDuration(target)}</span>
           </div>
-          <div className="text-[13px] font-medium" style={{ color: g.enabled && g.activeToday ? color : "var(--text-2)" }}>
+          <div
+            className="text-right text-[14px] font-semibold"
+            style={{ color: g.enabled && g.activeToday ? (color === "var(--liquid)" ? "var(--liquid-ink)" : color) : "var(--ink-2)" }}
+          >
             {status}
           </div>
         </div>
-        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--control-bg)]" role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
-          <motion.div className="h-full rounded-full" style={{ background: color }} initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 22 }} />
+        <div className="mt-3" role="progressbar" aria-label={name(g)} aria-valuenow={Math.round(Math.min(1, g.todayMs / target) * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <GoalBar g={g} />
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <div className="flex items-center gap-1.5 text-[14px] font-semibold">
-            <Flame size={16} className={g.streak > 0 ? "text-[#ff7a45]" : "text-[var(--text-3)]"} />
-            {t("goals.streak", { count: g.streak })}
-          </div>
-          <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-2)]">
-            <Trophy size={14} /> {t("goals.best", { count: g.bestStreak })}
-          </div>
-          {g.trackedDays > 0 && <div className="text-[13px] text-[var(--text-2)]">{t("goals.kept", { a: g.keptDays, b: g.trackedDays })}</div>}
-          <div className="ml-auto flex gap-1" aria-label={t("goals.last14")}>
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-ink-2">
+          <span className={g.streak > 0 ? "font-semibold text-ink" : ""}>{t("goals.streak", { count: g.streak })}</span>
+          <span>{t("goals.best", { count: g.bestStreak })}</span>
+          {g.trackedDays > 0 && <span>{t("goals.kept", { a: g.keptDays, b: g.trackedDays })}</span>}
+          <div className="flex basis-full gap-1" role="group" aria-label={t("goals.last14")}>
             {g.history.map((h) => (
               <span
                 key={h.day}
                 title={`${fmtDay(h.day)} — ${h.state === "before" ? "—" : formatDuration(h.ms)}`}
-                className="h-4 w-4 rounded-[5px]"
-                style={{
-                  background:
-                    h.state === "met" ? "#1fbf7a" : h.state === "missed" ? "#ff4d6d" : h.state === "today" ? "color-mix(in oklab, var(--accent) 45%, transparent)" : "var(--control-bg)",
-                  opacity: h.state === "before" ? 0.4 : 1,
-                  outline: h.state === "today" ? "1.5px solid var(--accent)" : undefined,
-                }}
-              />
+                className={`relative h-5 flex-1 overflow-hidden rounded-[4px] ${h.state === "today" ? "ring-[1.5px] ring-liquid-ink ring-inset" : h.state === "before" ? "ring-1 ring-etch-soft ring-inset" : ""}`}
+                style={h.state === "missed" ? { boxShadow: "inset 0 0 0 1.5px var(--over)" } : { background: HISTORY[h.state] }}
+              >
+                {/* a missed day differs by shape too, not by colour alone */}
+                {h.state === "missed" && <span className="absolute inset-x-0 bottom-0 h-1/2 bg-over" />}
+              </span>
             ))}
           </div>
         </div>
-      </GlassPanel>
-    </motion.div>
+      </div>
+    </motion.li>
   );
 }
 
 const PRESETS = [15, 30, 60, 90, 120, 180, 240, 360];
+
+const choice = (on: boolean) => `rounded-[var(--r-field)] text-[14px] font-semibold transition-colors ${on ? "bg-liquid text-on-liquid" : "bg-wall text-ink-2 hover:bg-etch-soft hover:text-ink"}`;
+
+function Group({ label, value, children }: { label: string; value?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="mb-2 flex items-baseline justify-between text-[14px] text-ink-2">
+        <span>{label}</span>
+        {value}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -182,40 +191,48 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
   const mins = g.minutes % 60;
 
   return createPortal(
-    <motion.div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <motion.div
+      className="fixed inset-0 z-50 grid place-items-center bg-[var(--scrim)] p-6"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-label={t(id ? "goals.editTitle" : "goals.newTitle")}
-        className="glass glass-strong flex max-h-[calc(100vh-3rem)] w-full max-w-xl flex-col p-6"
-        initial={{ opacity: 0, y: 18, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 10, scale: 0.98 }}
-        transition={{ type: "spring", stiffness: 320, damping: 30 }}
+        className="glass sheet flex max-h-[calc(100vh-3rem)] w-full max-w-xl flex-col p-7"
+        initial={{ y: 24 }}
+        animate={{ y: 0 }}
+        exit={{ y: 12 }}
+        transition={{ type: "spring", stiffness: 420, damping: 36 }}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
-        <div className="mb-4 flex shrink-0 items-center justify-between">
-          <div className="text-[20px] font-bold tracking-[-0.02em]">{t(id ? "goals.editTitle" : "goals.newTitle")}</div>
-          <button onClick={onClose} aria-label={t("wrapped.close")} className="grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--control-bg)]">
-            <X size={18} />
+        <div className="mb-5 flex shrink-0 items-center justify-between">
+          <h2 className="t-value">{t(id ? "goals.editTitle" : "goals.newTitle")}</h2>
+          <button onClick={onClose} aria-label={t("wrapped.close")} title={t("wrapped.close")} className="icon-btn -mr-2">
+            <X size={19} />
           </button>
         </div>
 
         {/* Only the form scrolls; title and buttons stay visible on small windows. */}
-        <div className="scroll-area -mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-1">
-          <Segmented<GoalInput["kind"]>
-            label={t("goals.type")}
-            value={g.kind}
-            onChange={(kind) => set({ kind })}
-            options={[
-              { value: "limit", label: t("goals.kind.limit") },
-              { value: "goal", label: t("goals.kind.goal") },
-            ]}
-          />
-          <p className="-mt-2 text-[13px] text-[var(--text-2)]">{t(g.kind === "limit" ? "goals.limitHint" : "goals.goalHint")}</p>
-
+        <div className="scroll-area -mx-7 flex min-h-0 flex-1 flex-col gap-6 px-7 pb-1">
           <div>
-            <div className="mb-2 text-[13px] font-semibold text-[var(--text-2)]">{t("goals.what")}</div>
+            <Segmented<GoalInput["kind"]>
+              label={t("goals.type")}
+              value={g.kind}
+              onChange={(kind) => set({ kind })}
+              options={[
+                { value: "limit", label: t("goals.kind.limit") },
+                { value: "goal", label: t("goals.kind.goal") },
+              ]}
+            />
+            <p className="t-note mt-2">{t(g.kind === "limit" ? "goals.limitHint" : "goals.goalHint")}</p>
+          </div>
+
+          <Group label={t("goals.what")}>
             <Segmented<GoalScope>
               label={t("goals.what")}
               value={g.scope}
@@ -227,47 +244,36 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
             />
             {g.scope !== "total" && (
               <div className="mt-3">
-                {g.scope !== "category" && (
-                  <input
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    placeholder={t("goals.search")}
-                    className="mb-2 h-9 w-full rounded-[10px] bg-[var(--control-bg)] px-3 text-[14px] ring-1 ring-[var(--hairline)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                  />
-                )}
-                <div className="scroll-area flex max-h-44 flex-wrap gap-2 overflow-y-auto p-0.5">
+                {g.scope !== "category" && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("goals.search")} aria-label={t("goals.search")} className="field mb-2 w-full" />}
+                <div className="scroll-area flex max-h-44 flex-wrap gap-1.5 p-0.5">
                   {shown.map((x) => {
                     const sel = g.targetId === x.id;
                     return (
-                      <button
-                        key={x.id}
-                        onClick={() => set({ targetId: x.id })}
-                        aria-pressed={sel}
-                        className={`inline-flex h-9 items-center gap-2 rounded-full px-3 text-[14px] ring-1 transition-colors ${
-                          sel ? "bg-[var(--accent)] text-white ring-transparent" : "bg-[var(--control-bg)] ring-[var(--hairline)] hover:bg-[var(--glass-bg-strong)]"
-                        }`}
-                      >
+                      <button key={x.id} onClick={() => set({ targetId: x.id })} aria-pressed={sel} className={`inline-flex h-9 items-center gap-2 px-3 ${choice(sel)}`}>
                         {g.scope === "app" ? (
                           <AppIcon id={x.id} name={x.name} color={x.color} hasIcon={x.hasIcon} size={20} />
                         ) : (
-                          <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.color ?? "var(--text-3)" }} />
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.color ?? "var(--ink-3)" }} />
                         )}
                         <span className="max-w-48 truncate">{g.scope === "category" ? t(`categories.${x.key}`) : x.name}</span>
                       </button>
                     );
                   })}
-                  {targets && shown.length === 0 && <div className="py-2 text-[13px] text-[var(--text-3)]">{t("goals.nothing")}</div>}
+                  {targets && shown.length === 0 && <p className="max-w-[60ch] py-2 text-[14px] text-ink-2">{t(list.length ? "empty.goals.noMatch" : "empty.goals.noTargets")}</p>}
                 </div>
               </div>
             )}
-          </div>
+          </Group>
 
-          <div>
-            <div className="mb-2 flex items-baseline justify-between">
-              <span className="text-[13px] font-semibold text-[var(--text-2)]">{t("goals.perDay")}</span>
-              <span className="text-[17px] font-bold tabular-nums">{formatDuration(g.minutes * 60_000)}</span>
-            </div>
-            <div className="flex items-center gap-2">
+          <Group
+            label={t("goals.perDay")}
+            value={
+              <span className="t-value text-ink">
+                <Dur ms={g.minutes * 60_000} />
+              </span>
+            }
+          >
+            <div className="flex flex-wrap items-center gap-2 text-[14px] text-ink-2">
               <input
                 type="number"
                 min={0}
@@ -275,9 +281,9 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
                 value={hours}
                 aria-label={t("goals.hours")}
                 onChange={(e) => set({ minutes: Math.min(1440, Math.max(0, Number(e.target.value) || 0) * 60 + mins) })}
-                className="h-9 w-20 rounded-[10px] bg-[var(--control-bg)] px-3 text-[14px] tabular-nums ring-1 ring-[var(--hairline)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                className="field t-num w-20"
               />
-              <span className="text-[13px] text-[var(--text-2)]">{t("units.h")}</span>
+              {t("units.h")}
               <input
                 type="number"
                 min={0}
@@ -286,72 +292,63 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
                 value={mins}
                 aria-label={t("goals.minutes")}
                 onChange={(e) => set({ minutes: Math.min(1440, hours * 60 + Math.min(59, Math.max(0, Number(e.target.value) || 0))) })}
-                className="h-9 w-20 rounded-[10px] bg-[var(--control-bg)] px-3 text-[14px] tabular-nums ring-1 ring-[var(--hairline)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                className="field t-num w-20"
               />
-              <span className="text-[13px] text-[var(--text-2)]">{t("units.m")}</span>
+              {t("units.m")}
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
               {PRESETS.map((m) => (
-                <button
-                  key={m}
-                  onClick={() => set({ minutes: m })}
-                  className={`h-7 rounded-full px-2.5 text-[12px] font-medium ring-1 ${g.minutes === m ? "bg-[var(--accent)] text-white ring-transparent" : "bg-[var(--control-bg)] ring-[var(--hairline)]"}`}
-                >
+                <button key={m} onClick={() => set({ minutes: m })} className={`t-num h-8 px-2.5 ${choice(g.minutes === m)}`}>
                   {formatDuration(m * 60_000)}
                 </button>
               ))}
             </div>
-          </div>
+          </Group>
 
-          <div>
-            <div className="mb-2 text-[13px] font-semibold text-[var(--text-2)]">{t("goals.days")}</div>
+          <Group label={t("goals.days")}>
             <div className="flex flex-wrap items-center gap-1.5">
               {names.map((n, i) => {
                 const on = (g.weekdays & (1 << i)) !== 0;
                 return (
-                  <button
-                    key={i}
-                    aria-pressed={on}
-                    onClick={() => set({ weekdays: g.weekdays ^ (1 << i) })}
-                    className={`h-9 w-11 rounded-[10px] text-[13px] font-semibold capitalize ring-1 ${on ? "bg-[var(--accent)] text-white ring-transparent" : "bg-[var(--control-bg)] text-[var(--text-2)] ring-[var(--hairline)]"}`}
-                  >
+                  <button key={i} aria-pressed={on} onClick={() => set({ weekdays: g.weekdays ^ (1 << i) })} className={`h-9 w-11 ${choice(on)}`}>
                     {n}
                   </button>
                 );
               })}
-              <span className="mx-1 h-5 w-px bg-[var(--hairline)]" />
+            </div>
+            <div className="mt-2.5 flex gap-5">
               {[
                 [ALL_DAYS, "goals.everyDay"],
                 [WORKDAYS, "goals.workdays"],
                 [WEEKEND, "goals.weekend"],
               ].map(([m, k]) => (
-                <button key={k} onClick={() => set({ weekdays: m as number })} className="h-7 rounded-full px-2.5 text-[12px] font-medium text-[var(--accent)] hover:bg-[var(--control-bg)]">
+                <button key={k} onClick={() => set({ weekdays: m as number })} className="link text-[14px]">
                   {t(k as string)}
                 </button>
               ))}
             </div>
-          </div>
+          </Group>
 
           <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-[15px] font-medium">{t("goals.notify")}</div>
-              <div className="text-[13px] text-[var(--text-2)]">{t(g.kind === "limit" ? "goals.notifyLimitHint" : "goals.notifyGoalHint")}</div>
+              <div className="font-semibold">{t("goals.notify")}</div>
+              <div className="t-note">{t(g.kind === "limit" ? "goals.notifyLimitHint" : "goals.notifyGoalHint")}</div>
             </div>
             <Toggle label={t("goals.notify")} checked={g.notify} onChange={(notify) => set({ notify })} />
           </div>
         </div>
 
-        {save.error && <p className="mt-3 shrink-0 text-[13px] text-[#ff4d6d]">{String(save.error)}</p>}
+        {save.error && (
+          <p role="alert" className="mt-3 shrink-0 text-[14px] text-danger">
+            {String(save.error)}
+          </p>
+        )}
         <div className="mt-6 flex shrink-0 justify-end gap-2">
-          <button onClick={onClose} className="h-10 rounded-full px-5 text-[15px] font-medium hover:bg-[var(--control-bg)]">
+          <button onClick={onClose} className="btn btn-bare">
             {t("goals.cancel")}
           </button>
-          <button
-            disabled={!valid || save.isPending}
-            onClick={() => save.mutate({ id, goal: g }, { onSuccess: onClose })}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-[15px] font-semibold text-white shadow-md disabled:opacity-40"
-          >
-            <Check size={16} /> {t("goals.save")}
+          <button disabled={!valid || save.isPending} onClick={() => save.mutate({ id, goal: g }, { onSuccess: onClose })} className="btn btn-liquid">
+            {t("goals.save")}
           </button>
         </div>
       </motion.div>
@@ -362,8 +359,72 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
 
 const NEW: GoalInput = { kind: "limit", scope: "category", targetId: null, minutes: 60, weekdays: ALL_DAYS, notify: true, enabled: true };
 
+/** Ready-made goals: each opens the editor already filled in, nothing is saved by the click. */
+const EXAMPLES: { kind: GoalInput["kind"]; category?: string; minutes: number; weekdays: number }[] = [
+  { kind: "limit", category: "games", minutes: 90, weekdays: WORKDAYS },
+  { kind: "limit", category: "social", minutes: 60, weekdays: ALL_DAYS },
+  { kind: "goal", category: "work", minutes: 240, weekdays: WORKDAYS },
+  { kind: "limit", minutes: 480, weekdays: ALL_DAYS },
+];
+
+function GoalsEmpty({ onPick }: { onPick: (g: GoalInput) => void }) {
+  const { t } = useTranslation();
+  const { days } = useGoalText();
+  const { data: targets } = useGoalTargets(true);
+  const ready = EXAMPLES.flatMap((e) => {
+    const target = e.category ? targets?.categories.find((c) => c.key === e.category) : undefined;
+    if (e.category && !target) return [];
+    const g: GoalInput = { ...NEW, kind: e.kind, scope: e.category ? "category" : "total", targetId: target?.id ?? null, minutes: e.minutes, weekdays: e.weekdays };
+    return [{ g, color: target?.color ?? "var(--liquid)", name: t(e.category ? `categories.${e.category}` : "goals.scope.total") }];
+  });
+  return (
+    <EmptyState
+      art="goals"
+      title={t("empty.goals.title")}
+      text={t("empty.goals.text")}
+      actions={
+        <button onClick={() => onPick(NEW)} className="btn btn-liquid">
+          <Plus size={17} strokeWidth={2.2} /> {t("goals.add")}
+        </button>
+      }
+    >
+      <div className="border-b border-etch-soft p-[26px]">
+        <h3 className="t-section">{t("empty.goals.examples")}</h3>
+        <ul className="mt-3 grid gap-x-12 min-[760px]:grid-cols-2">
+          {ready.map(({ g, color, name }) => (
+            <li key={`${g.kind}${name}`}>
+              <button onClick={() => onPick(g)} className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-[14px] px-3 py-3 text-left transition-colors hover:bg-wall">
+                <span aria-hidden className="h-9 w-1.5 shrink-0 rounded-[3px]" style={{ background: color }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[16px] font-semibold">{name}</span>
+                  <span className="t-note block">
+                    {t(`goals.kind.${g.kind}`)}, {days(g.weekdays)}
+                  </span>
+                </span>
+                <span className="t-num shrink-0 text-[19px]">{formatDuration(g.minutes * 60_000)}</span>
+                <Plus size={17} strokeWidth={2} className="shrink-0 text-ink-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Guide
+        title={t("empty.goals.how")}
+        ghost="goals"
+        steps={[
+          { title: t("empty.goals.kindTitle"), text: t("empty.goals.kind") },
+          { title: t("empty.goals.whatTitle"), text: t("empty.goals.what") },
+          { title: t("empty.goals.timeTitle"), text: t("empty.goals.time") },
+        ]}
+        see={[t("empty.goals.see1"), t("empty.goals.see2"), t("empty.goals.see3")]}
+      />
+    </EmptyState>
+  );
+}
+
 export default function Goals() {
   const { t } = useTranslation();
+  const rise = useRise();
   const { data: goals } = useGoals();
   const todayKey = dayKey(new Date());
   const week = useMemo(() => rangeFor("week"), [todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -372,67 +433,58 @@ export default function Goals() {
 
   const active = goals?.filter((g) => g.enabled && g.activeToday) ?? [];
   const keptToday = active.filter((g) => (g.kind === "goal" ? g.reachedToday : g.todayMs <= g.minutes * 60_000)).length;
+  const sum = (f: (g: GoalStatus) => number) => goals?.reduce((s, g) => s + f(g), 0) ?? 0;
+  const kept = sum((g) => g.keptDays);
+  const tracked = sum((g) => g.trackedDays);
+  const bestEver = Math.max(0, ...(goals?.map((g) => g.bestStreak) ?? []));
   const bestStreak = Math.max(0, ...(goals?.map((g) => g.streak) ?? []));
 
   return (
-    <>
-      <PageHeader
+    <div className="stack">
+      <ScreenControls>
+        <button onClick={() => setEditing({ g: NEW })} className="btn">
+          <Plus size={17} strokeWidth={2.2} /> {t("goals.add")}
+        </button>
+      </ScreenControls>
+
+      <Hero
         title={t("nav.goals")}
         subtitle={t("pages.goals")}
-        right={
-          <button onClick={() => setEditing({ g: NEW })} className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-md">
-            <Plus size={16} /> {t("goals.add")}
-          </button>
+        art={goals?.length === 0 ? undefined : "goals"}
+        label={t("goals.today")}
+        reading={
+          <>
+            {keptToday}
+            <span className="text-ink-3"> / {active.length}</span>
+          </>
         }
+        note={<span>{t("goals.todayHint")}</span>}
+        facts={[
+          { label: t("goals.bestNow"), value: bestStreak, hint: t("goals.daysInRow", { count: bestStreak }) },
+          { label: t("goals.bestEver"), value: bestEver, hint: t("goals.bestEverHint") },
+          { label: t("goals.keptDays"), value: kept, hint: t("goals.keptOf", { n: tracked }) },
+        ]}
       />
-      {!isTauri() && <p className="mb-4 text-[14px] text-[var(--text-2)]">{t("overview.browserOnly")}</p>}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="xl:col-span-3">
-          <div className="grid h-full grid-cols-2 gap-4">
-            <GlassPanel className="p-5">
-              <div className="text-[13px] font-medium text-[var(--text-2)]">{t("goals.today")}</div>
-              <div className="mt-2 text-[34px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-                {keptToday}
-                <span className="text-[20px] text-[var(--text-3)]"> / {active.length}</span>
-              </div>
-              <div className="mt-2 text-[13px] text-[var(--text-2)]">{t("goals.todayHint")}</div>
-            </GlassPanel>
-            <GlassPanel className="p-5">
-              <div className="text-[13px] font-medium text-[var(--text-2)]">{t("goals.bestNow")}</div>
-              <div className="mt-2 flex items-center gap-2 text-[34px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-                <Flame size={28} className="text-[#ff7a45]" /> {bestStreak}
-              </div>
-              <div className="mt-2 text-[13px] text-[var(--text-2)]">{t("goals.daysInRow", { count: bestStreak })}</div>
-            </GlassPanel>
-          </div>
-        </div>
-        <ProductivityCard data={prod} className="xl:col-span-2" />
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <AnimatePresence initial={false}>
-          {goals?.map((g) => (
-            <GoalCard
-              key={g.id}
-              g={g}
-              onEdit={() => setEditing({ id: g.id, g: { kind: g.kind, scope: g.scope, targetId: g.targetId, minutes: g.minutes, weekdays: g.weekdays, notify: g.notify, enabled: g.enabled } })}
-            />
-          ))}
-        </AnimatePresence>
-      </div>
-      {goals && goals.length === 0 && (
-        <GlassPanel className="mt-4 flex flex-col items-center gap-3 p-10 text-center">
-          <Target size={36} className="text-[var(--accent)]" />
-          <div className="text-[18px] font-semibold">{t("goals.emptyTitle")}</div>
-          <p className="max-w-md text-[14px] text-[var(--text-2)]">{t("goals.emptyText")}</p>
-          <button onClick={() => setEditing({ g: NEW })} className="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-[15px] font-semibold text-white">
-            <Plus size={16} /> {t("goals.add")}
-          </button>
-        </GlassPanel>
+      {goals && goals.length === 0 ? (
+        <GoalsEmpty onPick={(g) => setEditing({ g })} />
+      ) : (
+        <ul className={`grid grid-cols-1 gap-[var(--section-gap)] min-[1000px]:grid-cols-2 min-[1000px]:[&>li:last-child:nth-child(odd)]:col-span-2 ${rise}`}>
+          <AnimatePresence initial={false}>
+            {goals?.map((g) => (
+              <GoalItem
+                key={g.id}
+                g={g}
+                onEdit={() => setEditing({ id: g.id, g: { kind: g.kind, scope: g.scope, targetId: g.targetId, minutes: g.minutes, weekdays: g.weekdays, notify: g.notify, enabled: g.enabled } })}
+              />
+            ))}
+          </AnimatePresence>
+        </ul>
       )}
 
+      <ProductivityGauge data={prod} />
+
       <AnimatePresence>{editing && <Editor key={editing.id ?? "new"} id={editing.id} initial={editing.g} onClose={() => setEditing(null)} />}</AnimatePresence>
-    </>
+    </div>
   );
 }

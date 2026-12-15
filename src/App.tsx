@@ -1,8 +1,9 @@
+import { useLayoutEffect, useMemo, useState } from "react";
 import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { MotionConfig } from "framer-motion";
 import { Background } from "./components/Background";
-import { Sidebar } from "./components/Sidebar";
-import { TitleBar } from "./components/TitleBar";
+import { SlotProvider, TopBar } from "./components/Shell";
+import { Dock } from "./components/Dock";
 import { useAppearance } from "./hooks/useAppearance";
 import Overview from "./pages/Overview";
 import Apps from "./pages/Apps";
@@ -19,17 +20,14 @@ import { useDataEvents } from "./hooks/useData";
 import { useCategoryNames } from "./hooks/useCategoryNames";
 import Settings from "./pages/Settings";
 
-function AnimatedRoutes() {
+/** Screens replace each other at once; a new one starts from its top. */
+function Screens() {
   const location = useLocation();
+  useLayoutEffect(() => {
+    document.querySelector("main")?.scrollTo(0, 0);
+  }, [location.pathname]);
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
-        transition={{ type: "spring", stiffness: 260, damping: 30, mass: 0.8 }}
-      >
+    <div key={location.pathname} className="screen">
         <Routes location={location}>
           <Route path="/" element={<Overview />} />
           <Route path="/apps" element={<Apps />} />
@@ -44,8 +42,7 @@ function AnimatedRoutes() {
           <Route path="/goals" element={<Goals />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
-      </motion.div>
-    </AnimatePresence>
+    </div>
   );
 }
 
@@ -53,21 +50,24 @@ export default function App() {
   useAppearance();
   useDataEvents();
   useCategoryNames();
+  const [title, setTitle] = useState<HTMLElement | null>(null);
+  const [controls, setControls] = useState<HTMLElement | null>(null);
+  const slots = useMemo(() => ({ title, controls }), [title, controls]);
   return (
     <MotionConfig reducedMotion="user">
       <HashRouter>
-        <Background />
-        <div className="flex h-full flex-col">
-          <TitleBar />
-          <div className="flex min-h-0 flex-1 gap-4 px-4 pb-4 [html:not(.tauri)_&]:pt-4">
-            <Sidebar />
-            <main className="scroll-area min-w-0 flex-1 pr-1">
-              <div className="mx-auto max-w-[1280px] px-2 pb-6">
-                <AnimatedRoutes />
+        <SlotProvider value={slots}>
+          <Background />
+          <div className="flex h-full flex-col">
+            <TopBar onTitle={setTitle} onControls={setControls} />
+            <main className="scroll-area min-h-0 flex-1">
+              <div className="mx-auto max-w-[calc(1480px+2*var(--gutter))] px-[var(--gutter)] pb-[104px]">
+                <Screens />
               </div>
             </main>
           </div>
-        </div>
+          <Dock />
+        </SlotProvider>
       </HashRouter>
     </MotionConfig>
   );

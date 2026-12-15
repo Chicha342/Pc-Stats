@@ -1,0 +1,275 @@
+/* Colour profiles. Written by scripts/art/relief.py from tokens.css, do not edit by hand. */
+:root,
+[data-accent="green"] {
+  --art-apps: url("../assets/relief/green/apps.webp");
+  --art-button: url("../assets/relief/green/button.webp");
+  --art-calendar: url("../assets/relief/green/calendar.webp");
+  --art-games: url("../assets/relief/green/games.webp");
+  --art-goals: url("../assets/relief/green/goals.webp");
+  --art-ground-dark: url("../assets/relief/green/ground-dark.webp");
+  --art-ground-light: url("../assets/relief/green/ground-light.webp");
+  --art-music: url("../assets/relief/green/music.webp");
+  --art-overview: url("../assets/relief/green/overview.webp");
+  --art-reports: url("../assets/relief/green/reports.webp");
+  --art-sites: url("../assets/relief/green/sites.webp");
+}
+[data-accent="ocean"] {
+  --art-apps: url("../assets/relief/ocean/apps.webp");
+  --art-button: url("../assets/relief/ocean/button.webp");
+  --art-calendar: url("../assets/relief/ocean/calendar.webp");
+  --art-games: url("../assets/relief/ocean/games.webp");
+  --art-goals: url("../assets/relief/ocean/goals.webp");
+  --art-ground-dark: url("../assets/relief/ocean/ground-dark.webp");
+  --art-ground-light: url("../assets/relief/ocean/ground-light.webp");
+  --art-music: url("../assets/relief/ocean/music.webp");
+  --art-overview: url("../assets/relief/ocean/overview.webp");
+  --art-reports: url("../assets/relief/ocean/reports.webp");
+  --art-sites: url("../assets/relief/ocean/sites.webp");
+  --ground: #e6eaed;
+  --plate: #fbfcfd;
+  --ink: #111a22;
+  --ink-2: #444f5a;
+  --ink-3: #5c6772;
+  --liquid: #266b9c;
+  --meniscus: #52a7e7;
+  --brass: #a78139;
+  --liquid-ink: #215f8b;
+  --relief: #1c5076;
+  --banner: #0e151c;
+  --banner-shade: #0d1319;
+  --form-lo: #27608a;
+  --form-hi: #bddffe;
+  --peak-lo: #7e5d20;
+  --peak-hi: #fdde9a;
+  --logo-1: #1d3d57;
+  --logo-2: #2c75a7;
+  --logo-3: #5bb7fb;
+  --glass-fill: rgba(251, 252, 253, 0.66);
+  --glass-rim-low: rgba(17, 26, 34, 0.08);
+  --glass-shadow: 0 1px 2px rgba(17, 36, 52, 0.1), 0 14px 34px -14px rgba(17, 36, 52, 0.34);
+  --plate-shadow: 0 1px 2px rgba(17, 36, 52, 0.07), 0 10px 28px -18px rgba(17, 36, 52, 0.28);
+  --scrim: rgba(13, 22, 30, 0.34);
+}
+.dark[data-accent="ocean"],
+[data-accent="ocean"] .dark {
+  --ground: #13181c;
+  --plate: #1b2227;
+  --ink: #ebf1f6;
+  --ink-2: #b4c0c9;
+  --ink-3: #919eaa;
+  --liquid: #3e96d4;
+  --meniscus: #b1dafe;
+  --on-liquid: #08121a;
+  --liquid-ink: #80c4fc;
+  --chosen: #3c4751;
+  --glass-fill: rgba(31, 39, 46, 0.62);
+  --glass-solid: #272f36;
+  --glass-rim: rgba(245, 250, 255, 0.34);
+  --glass-rim-low: rgba(245, 250, 255, 0.08);
+}
+[data-accent="ocean"] .wrapped {
+  --ground: #11171d;
+  --liquid: #266b9c;
+  --meniscus: #b1dafe;
+  --glass-fill: rgba(17, 23, 29, 0.5);
+  --glass-solid: #272f36;
+  --glass-rim: rgba(245, 250, 255, 0.4);
+  --glass-rim-low: rgba(245, 250, 255, 0.1);
+}
+[data-accent="amethyst"] {
+  --art-apps: url("../assets/relief/amethyst/apps.webp");
+  --art-button: url("../assets/relief/amethyst/button.webp");
+  --art-calendar: url("../assets/relief/amethyst/calendar.webp");
+  --art-games: url("../assets/relief/amethyst/games.webp");
+  --art-goals: url("../assets/relief/amethyst/goals.webp");
+  --art-ground-dark: url("../assets/relief/amethyst/ground-dark.webp");
+  --art-ground-light: url("../assets/relief/amethyst/ground-light.webp");
+  --art-music: url("../assets/relief/amethyst/music.webp");
+  --art-overview: url("../assets/relief/amethyst/overview.webp");
+  --art-reports: url("../assets/relief/amethyst/reports.webp");
+  --art-sites: url("../assets/relief/amethyst/sites.webp");
+  --ground: #ebe9ed;
+  --plate: #fcfcfc;
+  --ink: #1c1621;
+  --ink-2: #514b59;
+  --ink-3: #696271;
+  --liquid: #75539b;
+  --meniscus: #b487e5;
+  --brass: #b5774e;
+  --liquid-ink: #68498a;
+  --relief: #583d74;
+  --banner: #17121b;
+  --banner-shade: #151119;
+  --form-lo: #684b88;
+  --form-hi: #e5d0ff;
+  --peak-lo: #895534;
+  --peak-hi: #fddac0;
+  --logo-1: #433055;
+  --logo-2: #7e5ba7;
+  --logo-3: #c495fa;
+  --logo-4: #f5ba8d;
+  --glass-fill: rgba(252, 252, 252, 0.66);
+  --glass-rim-low: rgba(28, 22, 33, 0.08);
+  --glass-shadow: 0 1px 2px rgba(39, 28, 50, 0.1), 0 14px 34px -14px rgba(39, 28, 50, 0.34);
+  --plate-shadow: 0 1px 2px rgba(39, 28, 50, 0.07), 0 10px 28px -18px rgba(39, 28, 50, 0.28);
+  --scrim: rgba(24, 18, 29, 0.34);
+}
+.dark[data-accent="amethyst"],
+[data-accent="amethyst"] .dark {
+  --ground: #19161c;
+  --plate: #231f27;
+  --ink: #f2eef6;
+  --ink-2: #c1bbc9;
+  --ink-3: #a098a9;
+  --liquid: #a177d3;
+  --meniscus: #e0c9fc;
+  --brass: #f5ba8d;
+  --on-liquid: #130e1a;
+  --liquid-ink: #d0a7fe;
+  --chosen: #494351;
+  --glass-fill: rgba(40, 36, 46, 0.62);
+  --glass-solid: #302c36;
+  --glass-rim: rgba(251, 248, 255, 0.34);
+  --glass-rim-low: rgba(251, 248, 255, 0.08);
+}
+[data-accent="amethyst"] .wrapped {
+  --ground: #19141d;
+  --liquid: #75539b;
+  --meniscus: #e0c9fc;
+  --glass-fill: rgba(25, 20, 29, 0.5);
+  --glass-solid: #302c36;
+  --glass-rim: rgba(251, 248, 255, 0.4);
+  --glass-rim-low: rgba(251, 248, 255, 0.1);
+}
+[data-accent="garnet"] {
+  --art-apps: url("../assets/relief/garnet/apps.webp");
+  --art-button: url("../assets/relief/garnet/button.webp");
+  --art-calendar: url("../assets/relief/garnet/calendar.webp");
+  --art-games: url("../assets/relief/garnet/games.webp");
+  --art-goals: url("../assets/relief/garnet/goals.webp");
+  --art-ground-dark: url("../assets/relief/garnet/ground-dark.webp");
+  --art-ground-light: url("../assets/relief/garnet/ground-light.webp");
+  --art-music: url("../assets/relief/garnet/music.webp");
+  --art-overview: url("../assets/relief/garnet/overview.webp");
+  --art-reports: url("../assets/relief/garnet/reports.webp");
+  --art-sites: url("../assets/relief/garnet/sites.webp");
+  --ground: #efe8e8;
+  --plate: #fdfbfb;
+  --ink: #241415;
+  --ink-2: #5c484a;
+  --ink-3: #746062;
+  --liquid: #a14055;
+  --meniscus: #ef7189;
+  --brass: #a78139;
+  --liquid-ink: #90394c;
+  --relief: #792f3f;
+  --banner: #1d1012;
+  --banner-shade: #1b0f10;
+  --form-lo: #8e3c4c;
+  --form-hi: #fdccd1;
+  --peak-lo: #7e5d20;
+  --peak-hi: #fdde9a;
+  --logo-1: #5a2830;
+  --logo-2: #ad485f;
+  --logo-3: #ff829a;
+  --glass-fill: rgba(253, 251, 251, 0.66);
+  --glass-rim-low: rgba(36, 20, 21, 0.08);
+  --glass-shadow: 0 1px 2px rgba(54, 23, 28, 0.1), 0 14px 34px -14px rgba(54, 23, 28, 0.34);
+  --plate-shadow: 0 1px 2px rgba(54, 23, 28, 0.07), 0 10px 28px -18px rgba(54, 23, 28, 0.28);
+  --scrim: rgba(31, 16, 17, 0.34);
+}
+.dark[data-accent="garnet"],
+[data-accent="garnet"] .dark {
+  --ground: #1d1515;
+  --plate: #291d1e;
+  --ink: #f8edee;
+  --ink-2: #ccb8ba;
+  --ink-3: #ad9598;
+  --liquid: #db607a;
+  --meniscus: #fdc3ca;
+  --on-liquid: #1b0b0e;
+  --liquid-ink: #fc9eac;
+  --chosen: #544042;
+  --glass-fill: rgba(48, 34, 36, 0.62);
+  --glass-solid: #382a2c;
+  --glass-rim: rgba(255, 247, 248, 0.34);
+  --glass-rim-low: rgba(255, 247, 248, 0.08);
+}
+[data-accent="garnet"] .wrapped {
+  --ground: #1f1314;
+  --liquid: #a14055;
+  --meniscus: #fdc3ca;
+  --glass-fill: rgba(31, 19, 20, 0.5);
+  --glass-solid: #382a2c;
+  --glass-rim: rgba(255, 247, 248, 0.4);
+  --glass-rim-low: rgba(255, 247, 248, 0.1);
+}
+[data-accent="gold"] {
+  --art-apps: url("../assets/relief/gold/apps.webp");
+  --art-button: url("../assets/relief/gold/button.webp");
+  --art-calendar: url("../assets/relief/gold/calendar.webp");
+  --art-games: url("../assets/relief/gold/games.webp");
+  --art-goals: url("../assets/relief/gold/goals.webp");
+  --art-ground-dark: url("../assets/relief/gold/ground-dark.webp");
+  --art-ground-light: url("../assets/relief/gold/ground-light.webp");
+  --art-music: url("../assets/relief/gold/music.webp");
+  --art-overview: url("../assets/relief/gold/overview.webp");
+  --art-reports: url("../assets/relief/gold/reports.webp");
+  --art-sites: url("../assets/relief/gold/sites.webp");
+  --ground: #ece9e6;
+  --plate: #fcfcfb;
+  --ink: #1e170e;
+  --ink-2: #554c41;
+  --ink-3: #6d6459;
+  --liquid: #885b19;
+  --meniscus: #cd9242;
+  --brass: #968665;
+  --liquid-ink: #7a5115;
+  --relief: #664412;
+  --banner: #19130c;
+  --banner-shade: #17120b;
+  --form-lo: #79521c;
+  --form-hi: #ffd299;
+  --peak-lo: #706247;
+  --peak-hi: #efe1bd;
+  --logo-1: #4c3515;
+  --logo-2: #936321;
+  --logo-3: #e0a04c;
+  --logo-4: #d5c7a6;
+  --glass-fill: rgba(252, 252, 251, 0.66);
+  --glass-rim-low: rgba(30, 23, 14, 0.08);
+  --glass-shadow: 0 1px 2px rgba(45, 31, 13, 0.1), 0 14px 34px -14px rgba(45, 31, 13, 0.34);
+  --plate-shadow: 0 1px 2px rgba(45, 31, 13, 0.07), 0 10px 28px -18px rgba(45, 31, 13, 0.28);
+  --scrim: rgba(26, 20, 10, 0.34);
+  --near: #a14600;
+  --over: #b3261e;
+}
+.dark[data-accent="gold"],
+[data-accent="gold"] .dark {
+  --ground: #1a1712;
+  --plate: #25201a;
+  --ink: #f4efe9;
+  --ink-2: #c5bcb2;
+  --ink-3: #a59a8e;
+  --liquid: #bb8131;
+  --meniscus: #fccb8c;
+  --brass: #d5c7a6;
+  --on-liquid: #170f06;
+  --liquid-ink: #ebb165;
+  --chosen: #4d4439;
+  --glass-fill: rgba(43, 37, 30, 0.62);
+  --glass-solid: #332d26;
+  --glass-rim: rgba(255, 249, 240, 0.34);
+  --glass-rim-low: rgba(255, 249, 240, 0.08);
+  --near: #ff9f5a;
+  --over: #ff7b6b;
+}
+[data-accent="gold"] .wrapped {
+  --ground: #1b160f;
+  --liquid: #885b19;
+  --meniscus: #fccb8c;
+  --glass-fill: rgba(27, 22, 15, 0.5);
+  --glass-solid: #332d26;
+  --glass-rim: rgba(255, 249, 240, 0.4);
+  --glass-rim-low: rgba(255, 249, 240, 0.1);
+}

@@ -1,0 +1,150 @@
+/* Every colour, font, radius and distance of the UI. The system is described in DESIGN.md. */
+:root {
+  /* neutrals: porcelain */
+  --ground: #e6ebe9;
+  --plate: #fbfcfc;
+  --ink: #0e1c18;
+  --ink-2: #42524c;
+  --ink-3: #5a6a64;
+  --etch: color-mix(in srgb, var(--ink) 26%, transparent);
+  --etch-soft: color-mix(in srgb, var(--ink) 9%, transparent);
+  --wall: color-mix(in srgb, var(--ink) 5.5%, transparent);
+
+  /* the one brand colour: brilliant green */
+  --liquid: #00785a;
+  --meniscus: #35b892;
+  --brass: #a9803a;
+  --on-liquid: #ffffff;
+  --liquid-ink: #006b50;
+
+  /* relief: base of the buttons, of a banner and its quiet side; points of the 3D band; sheets of the logo */
+  --relief: #005a44;
+  --banner: #0c1714;
+  --banner-shade: #0b1512;
+  --form-lo: #0d6b52;
+  --form-hi: #8cf2d1;
+  --peak-lo: #805c21;
+  --peak-hi: #ffde94;
+  --logo-1: #0e4437;
+  --logo-2: #128261;
+  --logo-3: #43c99e;
+  --logo-4: #e4c47f;
+
+  /* states */
+  --over: #b8431a;
+  --near: #8a5a00;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+
+  /* glass of the controls: lies on still relief, so it needs no live blur */
+  --glass-fill: rgba(251, 252, 252, 0.66);
+  --glass-solid: #ffffff;
+  --glass-rim: rgba(255, 255, 255, 0.95);
+  --glass-rim-low: rgba(14, 28, 24, 0.08);
+  --glass-shadow: 0 1px 2px rgba(10, 40, 32, 0.1), 0 14px 34px -14px rgba(10, 40, 32, 0.34);
+  --plate-shadow: 0 1px 2px rgba(10, 40, 32, 0.07), 0 10px 28px -18px rgba(10, 40, 32, 0.28);
+  --chosen: #ffffff;
+  --scrim: rgba(10, 24, 20, 0.34);
+
+  /* type */
+  --gauge: "Digits", "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+  /* radii: outer = inner + inset */
+  --r-sheet: 28px;
+  --r-plate: 20px;
+  --r-control: 12px;
+  --r-field: 10px;
+
+  /* distances */
+  --gutter: clamp(16px, 1.9vw, 28px);
+  --section-gap: 16px;
+
+  color-scheme: light;
+}
+
+.dark {
+  /* neutrals: bottle glass */
+  --ground: #121917;
+  --plate: #1a2320;
+  --ink: #eaf2ef;
+  --ink-2: #b3c2bc;
+  --ink-3: #8fa19a;
+  --etch: color-mix(in srgb, var(--ink) 30%, transparent);
+  --etch-soft: color-mix(in srgb, var(--ink) 11%, transparent);
+  --wall: color-mix(in srgb, var(--ink) 6%, transparent);
+
+  --liquid: #22a67e;
+  --meniscus: #8bebcb;
+  --brass: #e4c47f;
+  --on-liquid: #06140f;
+  --liquid-ink: #5fd6b0;
+
+  --over: #ff9466;
+  --near: #e9b44c;
+  --danger: #ff8a80;
+  --on-danger: #2a0704;
+
+  --plate-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 32px -18px rgba(0, 0, 0, 0.6);
+  --chosen: #3a4a44;
+  --glass-fill: rgba(30, 41, 37, 0.62);
+  --glass-solid: #26312d;
+  --glass-rim: rgba(235, 255, 248, 0.34);
+  --glass-rim-low: rgba(235, 255, 248, 0.08);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 20px 44px -14px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+/* Wrapped is the same in both themes: white on deep liquid holds AA at any level. */
+.wrapped {
+  --ground: #0f1916;
+  --ink: #ffffff;
+  --ink-2: #ffffff;
+  --ink-3: #ffffff;
+  --liquid: #00785a;
+  --meniscus: #8bebcb;
+  --liquid-ink: #ffffff;
+  --etch-soft: rgba(255, 255, 255, 0.16);
+  --glass-fill: rgba(15, 25, 22, 0.5);
+  --glass-solid: #26312d;
+  --glass-rim: rgba(235, 255, 248, 0.4);
+  --glass-rim-low: rgba(235, 255, 248, 0.1);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 20px 44px -14px rgba(0, 0, 0, 0.7);
+}
+
+@media (prefers-contrast: more) {
+  /* stronger than the colour profiles of accents.css */
+  :root:root:root,
+  .dark.dark.dark {
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
+    --etch: color-mix(in srgb, var(--ink) 70%, transparent);
+    --etch-soft: color-mix(in srgb, var(--ink) 20%, transparent);
+    --wall: color-mix(in srgb, var(--ink) 12%, transparent);
+    --glass-fill: var(--glass-solid);
+  }
+}
+
+/* Utilities such as text-ink-2, bg-liquid, font-gauge read the tokens above. */
+@theme inline {
+  --font-sans: var(--text);
+  --font-gauge: var(--gauge);
+  --color-ground: var(--ground);
+  --color-plate: var(--plate);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-etch: var(--etch);
+  --color-etch-soft: var(--etch-soft);
+  --color-wall: var(--wall);
+  --color-liquid: var(--liquid);
+  --color-meniscus: var(--meniscus);
+  --color-on-liquid: var(--on-liquid);
+  --color-liquid-ink: var(--liquid-ink);
+  --color-brass: var(--brass);
+  --color-over: var(--over);
+  --color-near: var(--near);
+  --color-danger: var(--danger);
+}

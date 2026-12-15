@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { Tags, Plus, Trash2, RotateCcw } from "lucide-react";
-import { GlassPanel } from "./GlassPanel";
+import { Plus, Trash2, RotateCcw } from "lucide-react";
+import { Chapter } from "./SettingsParts";
 import { useCategories } from "../hooks/useData";
 import { api, type Category, type CategoryPatch } from "../lib/api";
 import { BUILTIN } from "../hooks/useCategoryNames";
@@ -13,7 +13,7 @@ const WEIGHTS = [-2, -1, 0, 1, 2];
 function Weight({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const { t } = useTranslation();
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-full bg-[var(--control-bg)] p-0.5 ring-1 ring-[var(--hairline)]">
+    <div role="radiogroup" aria-label={label} className="flex">
       {WEIGHTS.map((w) => (
         <button
           key={w}
@@ -21,8 +21,8 @@ function Weight({ value, onChange, label }: { value: number; onChange: (v: numbe
           aria-checked={value === w}
           title={t(`cats.weight.${w}`)}
           onClick={() => onChange(w)}
-          className={`h-7 w-8 rounded-full text-[12px] font-semibold tabular-nums transition-colors ${
-            value === w ? (w > 0 ? "bg-[#1fbf7a] text-white" : w < 0 ? "bg-[#ff4d6d] text-white" : "bg-[var(--glass-bg-strong)]") : "text-[var(--text-2)]"
+          className={`t-num h-8 w-9 rounded-[10px] text-[15px] transition-colors ${
+            value === w ? (w > 0 ? "bg-liquid text-on-liquid" : w < 0 ? "bg-over text-ground" : "bg-ink text-ground") : "text-ink-2 hover:bg-etch-soft hover:text-ink"
           }`}
         >
           {w > 0 ? `+${w}` : w}
@@ -52,8 +52,8 @@ function CategoryRow({ c, onSaved }: { c: Category; onSaved: () => void }) {
     return () => clearTimeout(id);
   }, [color, c.color]);
   return (
-    <li className="flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] py-3 first:border-t-0">
-      <label className="relative h-7 w-7 shrink-0 cursor-pointer rounded-full ring-2 ring-white/40" style={{ background: color }} title={t("cats.color")}>
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <label className="relative h-7 w-7 shrink-0 cursor-pointer rounded-full ring-1 ring-etch ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-liquid-ink" style={{ background: color }} title={t("cats.color")}>
         <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label={t("cats.color")} />
       </label>
       <input
@@ -64,13 +64,13 @@ function CategoryRow({ c, onSaved }: { c: Category; onSaved: () => void }) {
         onChange={(e) => setName(e.target.value)}
         onBlur={() => name.trim() !== (c.name ?? "") && void save({ name: name.trim() || null })}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        className="h-9 min-w-40 flex-1 rounded-[10px] bg-transparent px-2 text-[15px] font-medium outline-none hover:bg-[var(--control-bg)] focus:bg-[var(--control-bg)] focus:ring-2 focus:ring-[var(--accent)]"
+        className="field min-w-28 flex-1 !bg-transparent !px-2 font-semibold placeholder:!text-ink [&:not(:focus)]:!shadow-none hover:!bg-wall"
       />
-      <span className="text-[12px] text-[var(--text-3)] tabular-nums">{t("cats.items", { count: c.items })}</span>
+      <span className="t-note">{t("cats.items", { count: c.items })}</span>
       <Weight value={c.productivity} onChange={(w) => void save({ productivity: w })} label={t("cats.weightLabel")} />
       {!custom && c.name && (
         <button
-          className="grid h-8 w-8 place-items-center rounded-full text-[var(--text-2)] hover:bg-[var(--control-bg)]"
+          className="icon-btn"
           title={t("cats.resetName")}
           aria-label={t("cats.resetName")}
           onClick={() => {
@@ -84,7 +84,7 @@ function CategoryRow({ c, onSaved }: { c: Category; onSaved: () => void }) {
       {custom &&
         (confirm ? (
           <button
-            className="h-8 rounded-full bg-[#ff3b30] px-3 text-[13px] font-semibold text-white"
+            className="btn btn-danger"
             onClick={async () => {
               await api.deleteCategory(c.id);
               onSaved();
@@ -94,7 +94,7 @@ function CategoryRow({ c, onSaved }: { c: Category; onSaved: () => void }) {
           </button>
         ) : (
           <button
-            className="grid h-8 w-8 place-items-center rounded-full text-[var(--text-2)] hover:bg-[var(--control-bg)]"
+            className="icon-btn"
             title={t("goals.delete")}
             aria-label={t("goals.delete")}
             onClick={() => setConfirm(true)}
@@ -127,34 +127,31 @@ export function CategoryEditor() {
   };
   if (!data) return null;
   return (
-    <GlassPanel className="mt-4 max-w-3xl p-5">
-      <div className="mb-1 flex items-center gap-2 text-[17px] font-semibold">
-        <Tags size={18} className="text-[var(--accent)]" /> {t("cats.title")}
-      </div>
-      <p className="mb-2 text-[13px] text-[var(--text-2)]">{t("cats.hint")}</p>
-      <ul>
+    <Chapter title={t("cats.title")} note={t("cats.hint")}>
+      <ul className="wide grid gap-x-14 gap-y-1.5 min-[1060px]:grid-cols-2">
         {data.map((c) => (
           <CategoryRow key={`${c.id}-${c.name}`} c={c} onSaved={refresh} />
         ))}
       </ul>
-      <div className="mt-3 flex items-center gap-2 border-t border-[var(--hairline)] pt-4">
+      <div className="wide flex items-center gap-2">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void add()}
           maxLength={40}
           placeholder={t("cats.newPlaceholder")}
-          className="h-9 flex-1 rounded-[10px] bg-[var(--control-bg)] px-3 text-[14px] ring-1 ring-[var(--hairline)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+          aria-label={t("cats.newPlaceholder")}
+          className="field flex-1"
         />
         <button
           onClick={() => void add()}
           disabled={!name.trim()}
-          className="inline-flex h-9 items-center gap-2 rounded-full bg-[var(--accent)] px-4 text-[14px] font-semibold text-white disabled:opacity-40"
+          className="btn"
         >
           <Plus size={15} /> {t("cats.add")}
         </button>
       </div>
-      {error && <p className="mt-2 text-[13px] text-[#ff3b30]">{error}</p>}
-    </GlassPanel>
+      {error && <p role="alert" className="wide text-[14px] text-danger">{error}</p>}
+    </Chapter>
   );
 }

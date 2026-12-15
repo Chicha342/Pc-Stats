@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useUi } from "../store/ui";
 import { isTauri } from "../lib/tauri";
@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 /** Applies theme / language / transparency preferences to <html> and the native window. */
 export function useAppearance() {
   const theme = useUi((s) => s.theme);
+  const accent = useUi((s) => s.accent);
   const lang = useUi((s) => s.lang);
   const reduceTransparency = useUi((s) => s.reduceTransparency);
 
@@ -29,6 +30,10 @@ export function useAppearance() {
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [theme]);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.accent = accent;
+  }, [accent]);
 
   useEffect(() => {
     document.documentElement.lang = lang;

@@ -1,87 +1,128 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
-import {
-  ChevronLeft,
-  ChevronRight,
-  TrendingUp,
-  TrendingDown,
-  CalendarDays,
-  Timer,
-  Clock3,
-  Flame,
-  Unlock,
-  Gamepad2,
-  Globe,
-  Music2,
-  Sparkles,
-} from "lucide-react";
-import { PageHeader } from "../components/PageHeader";
-import { GlassPanel } from "../components/GlassPanel";
-import { Segmented } from "../components/Segmented";
-import { UsageChart } from "../components/UsageChart";
-import { HourDistribution } from "../components/HourDistribution";
+import { ChevronLeft, ChevronRight, Gamepad2, Globe, Music2 } from "lucide-react";
 import { AppIcon } from "../components/AppIcon";
 import { Cover } from "../components/Cover";
-import { AnimatedNumber } from "../components/AnimatedNumber";
+import { ScreenControls } from "../components/Shell";
+import { Split } from "../components/Split";
+import { Leader, NoFigure } from "../components/Leader";
+import { TrackingGuide } from "../components/EmptyScreens";
+import { EmptyState } from "../components/EmptyState";
+import { Ledger, LedgerCells } from "../components/Ledger";
+import { Hero, Section } from "../components/Page";
+import { Dur, Reading } from "../components/Reading";
+import { Segmented } from "../components/Segmented";
+import { DayChart, HourChart, BarChart } from "../components/Chart";
 import { useReport } from "../hooks/useData";
 import { reportLabel, reportRange, type ReportKind } from "../lib/reportPeriod";
 import { formatDuration } from "../lib/format";
-import { parseDay } from "../lib/period";
-import { isTauri } from "../lib/tauri";
+import { parseDay, rangeFor } from "../lib/period";
+import type { Report } from "../lib/api";
 
-const HERO = "linear-gradient(135deg,#4f46e5 0%,#7c5cff 45%,#c04cf0 100%)";
+const EMPTY = new Array<number>(24).fill(0);
+const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-function Highlight({ icon: Icon, label, value, hint }: { icon: typeof Timer; label: string; value: React.ReactNode; hint?: string }) {
-  return (
-    <GlassPanel className="p-4">
-      <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-2)]">
-        <Icon size={15} /> {label}
-      </div>
-      <div className="mt-2 truncate text-[20px] leading-tight font-bold tracking-[-0.02em]">{value}</div>
-      {hint && <div className="mt-1 truncate text-[12px] text-[var(--text-3)]">{hint}</div>}
-    </GlassPanel>
-  );
+function WeekdayChart({ values, label }: { values: number[]; label: string }) {
+  const { i18n } = useTranslation();
+  const data = useMemo(() => {
+    const name = (i: number, weekday: "short" | "long") => new Intl.DateTimeFormat(i18n.language, { weekday }).format(new Date(2024, 0, 1 + i));
+    return values.map((ms, i) => ({ key: i, ms, tick: name(i, "short"), title: name(i, "long") }));
+  }, [values, i18n.language]);
+  return <BarChart data={data} label={label} height={200} fill />;
 }
 
-function WeekdayBars({ values }: { values: number[] }) {
-  const { i18n } = useTranslation();
-  const max = Math.max(1, ...values);
-  const names = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(new Date(2024, 0, 1 + i)),
-  );
+/** One line of the highlights: what on the left, how much and the detail on the right. */
+function Highlight({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
-    <div className="flex h-[150px] items-end gap-3">
-      {values.map((v, i) => (
-        <div key={i} className="flex h-full flex-1 flex-col items-center gap-2">
-          <div className="flex w-full flex-1 items-end">
-            <motion.div
-              title={formatDuration(v)}
-              className="w-full rounded-[8px] bg-gradient-to-t from-[#5b6cff] to-[#a855f7]"
-              initial={{ height: 0 }}
-              animate={{ height: `${(v / max) * 100}%` }}
-              transition={{ type: "spring", stiffness: 140, damping: 22, delay: i * 0.03 }}
-            />
-          </div>
-          <span className="text-[12px] text-[var(--text-3)] capitalize">{names[i]}</span>
-        </div>
-      ))}
+    <div className="flex flex-1 items-center justify-between gap-x-6 border-b border-etch-soft py-3 last:border-0">
+      <dt className="max-w-[45%] text-[14px] text-ink-2">{label}</dt>
+      <dd className="min-w-0 text-right">
+        <div className="t-value truncate">{value}</div>
+        {hint && <div className="t-note truncate">{hint}</div>}
+      </dd>
     </div>
   );
 }
 
-function Extra({ icon: Icon, label, gradient, children }: { icon: typeof Timer; label: string; gradient: string; children: React.ReactNode }) {
+/** Where the rest of the time went: the first game, site and track with the totals of their kind. */
+function Leaders({ r }: { r: Report | undefined }) {
+  const { t } = useTranslation();
+  const { topGame: game, topSite: site, topTrack: track } = r ?? {};
   return (
-    <GlassPanel className="flex items-center gap-4 p-4">
-      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-white shadow-md" style={{ background: gradient }}>
-        <Icon size={20} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium text-[var(--text-2)]">{label}</div>
-        {children}
-      </div>
-    </GlassPanel>
+    <dl className="plate flex flex-col justify-between gap-5 *:flex-1 *:not-last:border-b *:not-last:border-etch-soft *:not-last:pb-5">
+      <Leader
+        figure={game ? <AppIcon id={game.id} name={game.name} color="var(--liquid)" hasIcon={game.hasIcon} size={56} /> : <NoFigure icon={Gamepad2} />}
+        label={t("reports.games")}
+        name={game?.name}
+        note={r && r.gamesMs > 0 ? t("games.playsN", { n: r.gamePlays }) : t("empty.reports.noGames")}
+        value={r && r.gamesMs > 0 && <Dur ms={r.gamesMs} />}
+      />
+      <Leader
+        figure={site ? <AppIcon id={site.id} name={site.name} color={site.color} size={56} /> : <NoFigure icon={Globe} />}
+        label={t("reports.sites")}
+        name={site?.name}
+        note={r && r.sitesMs > 0 ? undefined : t("empty.reports.noSites")}
+        value={r && r.sitesMs > 0 && <Dur ms={r.sitesMs} />}
+      />
+      <Leader
+        figure={track ? <Cover id={track.id} seed={track.title} hasCover={track.hasCover} size={56} radius={9} /> : <NoFigure icon={Music2} />}
+        label={t("reports.music")}
+        name={track ? `${track.title}${track.artist ? ` — ${track.artist}` : ""}` : undefined}
+        note={r && r.musicMs > 0 ? t("music.playsN", { count: r.musicPlays }) : t("empty.reports.noMusic")}
+        value={r && r.musicMs > 0 && <Dur ms={r.musicMs} />}
+      />
+    </dl>
+  );
+}
+
+/** Nothing in the whole period: for the running one how it fills, for a past one where the data is. */
+function ReportEmpty({ kind, past, from, label, onNow, onYear }: { kind: ReportKind; past: boolean; from: Date; label: string; onNow: () => void; onYear: () => void }) {
+  const { t } = useTranslation();
+  const y = from.getFullYear();
+  const { data: year } = useReport(useMemo(() => ({ from: `${y}-01-01`, to: `${y}-12-31` }), [y]));
+  const { data: recent } = useReport(useMemo(() => rangeFor("year"), []));
+  if (!year || !recent) return null;
+  const inYear = year.totalMs > 0;
+  // a past year without records: show the last 365 days instead
+  const shown = inYear ? year : recent;
+  const chart = inYear ? t("empty.reports.yearIn", { year: y }) : t("empty.yearChart");
+  return (
+    <EmptyState
+      art="reports"
+      title={t("empty.reports.title")}
+      text={
+        <>
+          <span className="block font-semibold text-ink first-letter:uppercase">{label}</span>
+          {t(past ? "empty.reports.before" : "empty.reports.now")}
+        </>
+      }
+      actions={
+        (past || (inYear && kind !== "year")) && (
+          <>
+            {past && (
+              <button onClick={onNow} className="btn btn-liquid">
+                {t("reports.current")}
+              </button>
+            )}
+            {inYear && kind !== "year" && y === new Date().getFullYear() && (
+              <button onClick={onYear} className="btn">
+                {t("empty.reports.year")}
+              </button>
+            )}
+          </>
+        )
+      }
+    >
+      {shown.totalMs > 0 ? (
+        <div className="px-6 pt-5 pb-4">
+          <p className="t-chart">{chart}</p>
+          <DayChart label={chart} data={shown.daily} />
+        </div>
+      ) : (
+        <TrackingGuide see={[t("empty.reports.see1"), t("empty.reports.see2"), t("empty.reports.see3")]} />
+      )}
+    </EmptyState>
   );
 }
 
@@ -95,198 +136,138 @@ export default function Reports() {
 
   const diff = r && r.prevTotalMs > 0 ? (r.totalMs - r.prevTotalMs) / r.prevTotalMs : null;
   const avg = r && r.activeDays > 0 ? r.totalMs / r.activeDays : 0;
-  const catTotal = r?.categories.reduce((a, c) => a + c.ms, 0) ?? 0;
   const monthName = (k: string) => {
     const [y, m] = k.split("-").map(Number);
     return new Intl.DateTimeFormat(i18n.language, { month: "long" }).format(new Date(y, m - 1, 1));
   };
+  const days = !!r && r.days > 1;
+  const weekdays = !!r && r.days >= 14;
+  const chart = days ? t("reports.byDay") : t("reports.byHour");
+  const max = r?.topApps[0]?.ms ?? 0;
+
+  const controls = (
+      <ScreenControls>
+        <Segmented<ReportKind>
+          label={t("reports.kind")}
+          value={kind}
+          onChange={(k) => {
+            setKind(k);
+            setOffset(0);
+          }}
+          options={(["day", "week", "month", "year"] as const).map((k) => ({ value: k, label: t(`reports.${k}`) }))}
+        />
+        <button onClick={() => setOffset(offset - 1)} aria-label={t("reports.prev")} title={t("reports.prev")} className="icon-btn">
+          <ChevronLeft size={19} />
+        </button>
+        <button onClick={() => setOffset(offset + 1)} disabled={offset >= 0} aria-label={t("reports.next")} title={t("reports.next")} className="icon-btn">
+          <ChevronRight size={19} />
+        </button>
+      </ScreenControls>
+  );
+  if (r && r.totalMs === 0 && r.gamesMs === 0 && r.sitesMs === 0 && r.musicMs === 0) {
+    return (
+      <div className="stack">
+        {controls}
+        <Hero title={t("nav.reports")} subtitle={t("pages.reports")} />
+        <ReportEmpty kind={kind} past={offset !== 0} from={from} label={reportLabel(kind, from, to, i18n.language)} onNow={() => setOffset(0)} onYear={() => {
+            setKind("year");
+            setOffset(0);
+          }} />
+      </div>
+    );
+  }
 
   return (
-    <>
-      <PageHeader
+    <div className="stack">
+      {controls}
+
+      <Hero
         title={t("nav.reports")}
         subtitle={t("pages.reports")}
-        right={
-          <Segmented<ReportKind>
-            label={t("reports.kind")}
-            value={kind}
-            onChange={(k) => {
-              setKind(k);
-              setOffset(0);
-            }}
-            options={(["day", "week", "month", "year"] as const).map((k) => ({ value: k, label: t(`reports.${k}`) }))}
-          />
-        }
-      />
-      {!isTauri() && <p className="mb-4 text-[14px] text-[var(--text-2)]">{t("overview.browserOnly")}</p>}
-
-      <div className="mb-4 flex items-center gap-2">
-        <button
-          onClick={() => setOffset(offset - 1)}
-          aria-label={t("reports.prev")}
-          className="grid h-9 w-9 place-items-center rounded-full bg-[var(--control-bg)] ring-1 ring-[var(--hairline)] hover:bg-[var(--glass-bg-strong)]"
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <div className="min-w-56 text-center text-[17px] font-semibold tracking-[-0.01em]">{reportLabel(kind, from, to, i18n.language)}</div>
-        <button
-          onClick={() => setOffset(offset + 1)}
-          disabled={offset >= 0}
-          aria-label={t("reports.next")}
-          className="grid h-9 w-9 place-items-center rounded-full bg-[var(--control-bg)] ring-1 ring-[var(--hairline)] hover:bg-[var(--glass-bg-strong)] disabled:opacity-35"
-        >
-          <ChevronRight size={18} />
-        </button>
-        {offset !== 0 && (
-          <button onClick={() => setOffset(0)} className="ml-1 text-[14px] font-medium text-[var(--accent)]">
-            {t("reports.current")}
-          </button>
-        )}
-        {kind === "year" && r && r.totalMs > 0 && (
-          <Link
-            to={`/wrapped/${from.getFullYear()}`}
-            className="ml-auto inline-flex h-9 items-center gap-2 rounded-full px-4 text-[14px] font-semibold text-white shadow-lg"
-            style={{ background: HERO }}
-          >
-            <Sparkles size={15} /> {t("reports.wrapped", { year: from.getFullYear() })}
-          </Link>
-        )}
-      </div>
-
-      {/* Hero */}
-      <div className="glass relative overflow-hidden p-6 text-white" style={{ background: HERO }}>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <div>
-            <div className="text-[13px] font-semibold tracking-wide text-white/80 uppercase">{t("reports.screenTime")}</div>
-            <div className="mt-1 text-[40px] leading-none font-bold tracking-[-0.03em]">
-              {r ? <AnimatedNumber value={r.totalMs} format={formatDuration} /> : "—"}
-            </div>
-            {diff !== null && (
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/18 px-2.5 py-1 text-[13px] font-medium">
-                {diff >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                {t(diff >= 0 ? "reports.more" : "reports.less", { p: Math.abs(Math.round(diff * 100)) })}
-              </div>
+        art="reports"
+        lead={
+          <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <p className="t-section first-letter:uppercase">{reportLabel(kind, from, to, i18n.language)}</p>
+            {offset !== 0 && (
+              <button onClick={() => setOffset(0)} className="link text-[15px]">
+                {t("reports.current")}
+              </button>
+            )}
+            {kind === "year" && r && r.totalMs > 0 && (
+              <Link to={`/wrapped/${from.getFullYear()}`} className="btn btn-liquid ml-auto">
+                {t("reports.wrapped", { year: from.getFullYear() })}
+              </Link>
             )}
           </div>
-          <div>
-            <div className="text-[13px] font-semibold tracking-wide text-white/80 uppercase">{t("reports.avg")}</div>
-            <div className="mt-1 text-[28px] font-bold tracking-[-0.02em]">{r ? formatDuration(avg) : "—"}</div>
-            <div className="text-[13px] text-white/80">{r ? t("reports.activeDays", { a: r.activeDays, d: r.days }) : ""}</div>
-          </div>
-          <div>
-            <div className="text-[13px] font-semibold tracking-wide text-white/80 uppercase">{t("reports.apps")}</div>
-            <div className="mt-1 text-[28px] font-bold tracking-[-0.02em]">{r?.distinctApps ?? "—"}</div>
-            <div className="text-[13px] text-white/80">{r?.topApps[0] ? t("reports.mostlyIn", { name: r.topApps[0].name }) : ""}</div>
-          </div>
+        }
+        reading={r ? <Reading value={r.totalMs} format={formatDuration} /> : "—"}
+        label={t("reports.screenTime")}
+        note={diff !== null && <span className="font-semibold text-ink">{t(diff >= 0 ? "reports.more" : "reports.less", { p: Math.abs(Math.round(diff * 100)) })}</span>}
+        facts={[
+              { label: t("reports.avg"), value: r ? <Dur ms={avg} /> : "—", hint: r ? t("reports.activeDays", { a: r.activeDays, d: r.days }) : "" },
+              { label: t("reports.apps"), value: r?.distinctApps ?? "—", hint: r?.topApps[0] ? t("reports.mostlyIn", { name: r.topApps[0].name }) : "" },
+            ]}
+      >
+        <div>
+          <p className="t-chart">{chart}</p>
+          {days ? <DayChart label={chart} data={r.daily} /> : <HourChart label={chart} hours={r?.byHour ?? EMPTY} />}
         </div>
+      </Hero>
+
+      <div className="grid grid-cols-1 gap-[var(--section-gap)] min-[1000px]:grid-cols-2">
+        <dl className="plate flex flex-col !py-3">
+          <Highlight label={t("reports.busiestDay")} value={r?.busiestDay ? fmtDay(r.busiestDay.day) : "—"} hint={r?.busiestDay ? formatDuration(r.busiestDay.ms) : undefined} />
+          <Highlight label={t("reports.longestSession")} value={r?.longestSession ? <Dur ms={r.longestSession.ms} /> : "—"} hint={r?.longestSession?.app.name} />
+          <Highlight
+            label={t("reports.peakHour")}
+            value={r?.peakHour != null ? `${hh(r.peakHour)}–${hh((r.peakHour + 1) % 24)}` : "—"}
+            hint={r && r.nightMs > 0 ? t("reports.night", { v: formatDuration(r.nightMs) }) : undefined}
+          />
+          <Highlight label={t("reports.streak")} value={r ? t("reports.daysN", { count: r.longestStreak }) : "—"} hint={t("reports.streakHint")} />
+          <Highlight label={t("overview.unlocks")} value={r?.unlocks ?? "—"} hint={r?.topMonth ? t("reports.topMonth", { m: monthName(r.topMonth[0]) }) : undefined} />
+        </dl>
+        {days && (
+          <Section title={weekdays ? t("reports.byWeekday") : t("reports.byHour")} className="fill-y">
+            {weekdays ? <WeekdayChart label={t("reports.byWeekday")} values={r.byWeekday} /> : <HourChart label={t("reports.byHour")} hours={r.byHour} height={200} fill />}
+          </Section>
+        )}
+        {!days && r && <Categories report={r} />}
       </div>
 
-      {/* Highlights */}
-      <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-5">
-        <Highlight
-          icon={CalendarDays}
-          label={t("reports.busiestDay")}
-          value={r?.busiestDay ? fmtDay(r.busiestDay.day) : "—"}
-          hint={r?.busiestDay ? formatDuration(r.busiestDay.ms) : undefined}
-        />
-        <Highlight
-          icon={Timer}
-          label={t("reports.longestSession")}
-          value={r?.longestSession ? formatDuration(r.longestSession.ms) : "—"}
-          hint={r?.longestSession?.app.name}
-        />
-        <Highlight
-          icon={Clock3}
-          label={t("reports.peakHour")}
-          value={r?.peakHour != null ? `${String(r.peakHour).padStart(2, "0")}:00–${String((r.peakHour + 1) % 24).padStart(2, "0")}:00` : "—"}
-          hint={r && r.nightMs > 0 ? t("reports.night", { v: formatDuration(r.nightMs) }) : undefined}
-        />
-        <Highlight
-          icon={Flame}
-          label={t("reports.streak")}
-          value={r ? t("reports.daysN", { count: r.longestStreak }) : "—"}
-          hint={t("reports.streakHint")}
-        />
-        <Highlight
-          icon={Unlock}
-          label={t("overview.unlocks")}
-          value={r?.unlocks ?? "—"}
-          hint={r?.topMonth ? t("reports.topMonth", { m: monthName(r.topMonth[0]) }) : undefined}
-        />
-      </div>
+      <Section title={t("reports.topApps")}>
+        <Ledger>
+          {r?.topApps.map((a, i) => (
+            <li key={a.id}>
+              <Link to={`/apps/${a.id}`} className="ledger-row">
+                <LedgerCells
+                  rank={i + 1}
+                  icon={<AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={32} />}
+                  name={a.name}
+                  ms={a.ms}
+                  max={max}
+                  color={a.color}
+                  index={i}
+                  value={<Dur ms={a.ms} />}
+                />
+              </Link>
+            </li>
+          ))}
+        </Ledger>
+      </Section>
 
-      {/* Charts */}
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <GlassPanel className="p-5 xl:col-span-3">
-          <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{r && r.days > 1 ? t("reports.byDay") : t("reports.byHour")}</div>
-          {r && r.days > 1 ? <UsageChart data={r.daily} /> : <HourDistribution hours={r?.byHour ?? new Array(24).fill(0)} height={220} />}
-        </GlassPanel>
-        <GlassPanel className="p-5 xl:col-span-2">
-          <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{r && r.days >= 14 ? t("reports.byWeekday") : t("reports.byHour")}</div>
-          {r && r.days >= 14 ? <WeekdayBars values={r.byWeekday} /> : <HourDistribution hours={r?.byHour ?? new Array(24).fill(0)} />}
-        </GlassPanel>
+      <div className="grid grid-cols-1 gap-[var(--section-gap)] min-[1000px]:grid-cols-2">
+        {days && <Categories report={r} />}
+        <Leaders r={r} />
       </div>
+    </div>
+  );
+}
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <GlassPanel className="p-5 xl:col-span-3">
-          <div className="mb-2 text-[17px] font-semibold tracking-[-0.01em]">{t("reports.topApps")}</div>
-          <ol>
-            {r?.topApps.map((a, i) => (
-              <li key={a.id} className="flex items-center gap-3 border-t border-[var(--hairline)] py-2.5 first:border-t-0">
-                <span className="w-5 text-right text-[13px] text-[var(--text-3)] tabular-nums">{i + 1}</span>
-                <AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={32} />
-                <Link to={`/apps/${a.id}`} className="min-w-0 flex-1 truncate text-[15px] font-medium hover:underline">
-                  {a.name}
-                </Link>
-                <div className="hidden h-1.5 w-40 overflow-hidden rounded-full bg-[var(--control-bg)] md:block">
-                  <div className="h-full rounded-full" style={{ width: `${(a.ms / (r.topApps[0]?.ms || 1)) * 100}%`, background: a.color ?? "var(--accent)" }} />
-                </div>
-                <span className="w-24 text-right text-[14px] font-semibold tabular-nums">{formatDuration(a.ms)}</span>
-              </li>
-            ))}
-          </ol>
-        </GlassPanel>
-        <div className="flex flex-col gap-4 xl:col-span-2">
-          <GlassPanel className="p-5">
-            <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("overview.categories")}</div>
-            <div className="flex h-3 overflow-hidden rounded-full bg-[var(--control-bg)]">
-              {r?.categories.map((c) => (
-                <div key={c.key} style={{ width: `${(c.ms / (catTotal || 1)) * 100}%`, background: c.color }} />
-              ))}
-            </div>
-            <ul className="mt-3 space-y-2">
-              {r?.categories.map((c) => (
-                <li key={c.key} className="flex items-center gap-2 text-[14px]">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
-                  <span className="flex-1">{t(`categories.${c.key}`)}</span>
-                  <span className="text-[var(--text-2)] tabular-nums">{formatDuration(c.ms)}</span>
-                </li>
-              ))}
-            </ul>
-          </GlassPanel>
-          <Extra icon={Gamepad2} label={t("reports.games")} gradient="linear-gradient(135deg,#f0532a,#ff8c2b)">
-            <div className="truncate text-[16px] font-semibold">{r?.topGame?.name ?? "—"}</div>
-            <div className="text-[12px] text-[var(--text-3)]">
-              {r && r.gamesMs > 0 ? `${formatDuration(r.gamesMs)} · ${t("games.playsN", { n: r.gamePlays })}` : t("reports.none")}
-            </div>
-          </Extra>
-          <Extra icon={Globe} label={t("reports.sites")} gradient="linear-gradient(135deg,#00977f,#1fbf7a)">
-            <div className="truncate text-[16px] font-semibold">{r?.topSite?.name ?? "—"}</div>
-            <div className="text-[12px] text-[var(--text-3)]">{r && r.sitesMs > 0 ? formatDuration(r.sitesMs) : t("reports.none")}</div>
-          </Extra>
-          <Extra icon={Music2} label={t("reports.music")} gradient="linear-gradient(135deg,#7c3aed,#ff4d94)">
-            <div className="flex items-center gap-2">
-              {r?.topTrack && <Cover id={r.topTrack.id} seed={r.topTrack.title} hasCover={r.topTrack.hasCover} size={22} radius={5} />}
-              <div className="truncate text-[16px] font-semibold">
-                {r?.topTrack ? `${r.topTrack.title}${r.topTrack.artist ? ` — ${r.topTrack.artist}` : ""}` : "—"}
-              </div>
-            </div>
-            <div className="text-[12px] text-[var(--text-3)]">
-              {r && r.musicMs > 0 ? `${formatDuration(r.musicMs)} · ${t("music.playsN", { count: r.musicPlays })}` : t("reports.none")}
-            </div>
-          </Extra>
-        </div>
-      </div>
-    </>
+function Categories({ report }: { report: { categories: { key: string; color: string; ms: number }[] } }) {
+  const { t } = useTranslation();
+  return (
+    <Section title={t("overview.categories")} className="fill-y">
+      <Split items={report.categories.map((c) => ({ key: c.key, color: c.color, ms: c.ms, label: t(`categories.${c.key}`), value: <Dur ms={c.ms} /> }))} />
+    </Section>
   );
 }

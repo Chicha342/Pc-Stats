@@ -1,16 +1,9 @@
 import { useState } from "react";
-import { Music2 } from "lucide-react";
 import { coverUrl } from "../lib/api";
 import { isTauri } from "../lib/tauri";
 
-const GRADIENTS = [
-  ["#a855f7", "#ff4d94"],
-  ["#5b6cff", "#22b8cf"],
-  ["#ff7a45", "#ffb347"],
-  ["#14a97c", "#5b6cff"],
-  ["#ff4d94", "#ff7a45"],
-  ["#22b8cf", "#a855f7"],
-];
+/** Depths of the liquid colour used by covers without a picture. */
+const TINTS = [16, 26, 38, 50];
 
 function hash(s: string) {
   let h = 0;
@@ -18,44 +11,20 @@ function hash(s: string) {
   return Math.abs(h);
 }
 
-/** Album art from the database, or a gradient tile with a note icon. */
-export function Cover({
-  id,
-  seed,
-  hasCover,
-  size = 44,
-  radius = 10,
-  className = "",
-}: {
-  id: number | null;
-  seed: string;
-  hasCover: boolean;
-  size?: number;
-  radius?: number;
-  className?: string;
-}) {
+/** Album art from the database, or a drawn record whose groove depends on the title. */
+export function Cover({ id, seed, hasCover, size = 44, radius = 8 }: { id: number | null; seed: string; hasCover: boolean; size?: number; radius?: number }) {
   const [failed, setFailed] = useState(false);
-  const [a, b] = GRADIENTS[hash(seed) % GRADIENTS.length];
   const style = { width: size, height: size, borderRadius: radius };
   if (id !== null && hasCover && !failed && isTauri()) {
-    return (
-      <img
-        src={coverUrl(id)}
-        alt=""
-        draggable={false}
-        onError={() => setFailed(true)}
-        className={`shrink-0 object-cover shadow-sm ring-1 ring-black/5 ${className}`}
-        style={style}
-      />
-    );
+    return <img src={coverUrl(id)} alt="" draggable={false} onError={() => setFailed(true)} className="shrink-0 object-cover" style={style} />;
   }
+  const h = hash(seed);
   return (
-    <div
-      aria-hidden
-      className={`grid shrink-0 place-items-center text-white/90 shadow-sm ${className}`}
-      style={{ ...style, background: `linear-gradient(135deg, ${a}, ${b})` }}
-    >
-      <Music2 size={Math.round(size * 0.42)} />
-    </div>
+    <svg aria-hidden viewBox="0 0 100 100" className="shrink-0" style={{ ...style, background: `color-mix(in srgb, var(--liquid) ${TINTS[h % TINTS.length]}%, var(--ground))` }}>
+      <circle cx={50} cy={50} r={38} fill="#0e1c18" fillOpacity={0.86} />
+      <circle cx={50} cy={50} r={20 + (h % 14)} fill="none" stroke="#f2f5f4" strokeOpacity={0.4} strokeWidth={1.5} />
+      <circle cx={50} cy={50} r={12} fill="var(--meniscus)" />
+      <circle cx={50} cy={50} r={2.5} fill="#0e1c18" />
+    </svg>
   );
 }
