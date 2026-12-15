@@ -1,5 +1,6 @@
 """Draws the icons of the window, the taskbar and the tray (src-tauri/icons/design): the pulse of the
-legacy design and the sheets of the current one in every colour profile. Needs Pillow and Edge.
+legacy design and the ring of points of the current one in every colour profile; and the icon of the
+.exe and the installer (src-tauri/icons), the same ring in blue; and the logo in the window (src/assets/logo). Needs Pillow, numpy and Edge.
 Run from the project root: python scripts/art/icons.py"""
 import os
 import re
@@ -8,8 +9,11 @@ import tempfile
 
 from PIL import Image
 
+from ring import tile
+
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 OUT = "src-tauri/icons/design/"
+LOGO = "src/assets/logo/"
 BIG = 512
 
 
@@ -26,25 +30,31 @@ def shot(svg, name):
 
 def colours(css, selector):
     block = css[css.index(selector + " {"):].split("}", 1)[0]
-    return dict(re.findall(r"--logo-(\d): (#[0-9a-f]{6})", block))
+    return dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6})", block))
 
 
 os.makedirs(OUT, exist_ok=True)
+os.makedirs(LOGO, exist_ok=True)
 old = open("assets/app-icon.svg", encoding="utf8").read()
 shot(re.sub(r'width="1024" height="1024" viewBox="[^"]+"', f'width="{BIG}" height="{BIG}" viewBox="64 64 896 896"', old), "legacy")
 
-# the same drawing as in src/components/Logo.tsx
-jsx = open("src/components/Logo.tsx", encoding="utf8").read()
-svg = jsx[jsx.index("<svg"):jsx.index("</svg>") + 6]
-svg = svg.replace("aria-hidden ", "").replace(' className="shrink-0"', "").replace("{size}", f'"{BIG}"')
-svg = re.sub(r"\{`url\(#(\w)\$\{id\}\)`\}", r'"url(#\1)"', svg)
-svg = re.sub(r"\{`(\w)\$\{id\}`\}", r'"\1"', svg)
-svg = re.sub(r"=\{([-\d.]+)\}", r'="\1"', svg)
-for a, b in {"clipPath=": "clip-path=", "strokeWidth": "stroke-width", "strokeOpacity": "stroke-opacity", "floodColor": "flood-color", "floodOpacity": "flood-opacity"}.items():
-    svg = svg.replace(a, b)
-assert "{" not in svg, svg
 base = colours(open("src/styles/tokens.css", encoding="utf8").read(), ":root")
 accents = open("src/styles/accents.css", encoding="utf8").read()
 for name in ("green", "ocean", "amethyst", "garnet", "gold"):
     c = base if name == "green" else {**base, **colours(accents, f'\n[data-accent="{name}"]')}
-    shot(re.sub(r"var\(--logo-(\d)\)", lambda m: c[m[1]], svg), name)
+    look = c["form-lo"], c["form-hi"], c["banner"]
+    for size in (32, 64):
+        tile(size, *look).save(f"{OUT}{name}-{size}.png", optimize=True)
+    # the logo in the window, for screens at 100, 150 and 200%
+    for size in (34, 51, 68):
+        tile(size, *look).save(f"{LOGO}{name}-{size}.png", optimize=True)
+    if name != "ocean":
+        continue
+    # the .exe has one icon for everybody: the blue one
+    files = {"32x32": 32, "64x64": 64, "128x128": 128, "128x128@2x": 256, "icon": 512, "StoreLogo": 50}
+    files |= {f"Square{n}x{n}Logo": n for n in (30, 44, 71, 89, 107, 142, 150, 284, 310)}
+    for file, size in files.items():
+        tile(size, *look).save(f"src-tauri/icons/{file}.png", optimize=True)
+    sizes = [tile(n, *look) for n in (256, 64, 48, 40, 32, 24, 20, 16)]
+    sizes[0].save("src-tauri/icons/icon.ico", sizes=[i.size for i in sizes], append_images=sizes[1:])
+    tile(1024, *look).save("src-tauri/icons/icon.icns")

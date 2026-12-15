@@ -55,7 +55,7 @@ export function TopBar({ onTitle, onControls }: { onTitle: (el: HTMLElement | nu
   return (
     <div data-tauri-drag-region className="top-bar relative z-20 flex h-[60px] shrink-0 items-center gap-4">
       <span className="pointer-events-none -mr-1" title={t("app.name")}>
-        <Logo size={34} />
+        <Logo />
       </span>
       <div data-tauri-drag-region ref={onTitle} className="flex min-w-0 flex-1 items-baseline gap-3" />
       {demo && (

@@ -1,5 +1,5 @@
 //! Icon of the window, the taskbar and the tray: it follows the chosen design and its colour.
-//! The icon of the .exe file itself cannot change while the app is installed, it stays the legacy one.
+//! The icon of the .exe file itself cannot change while the app is installed, it is the blue one of the current design.
 
 use tauri::{image::Image, AppHandle, Manager};
 

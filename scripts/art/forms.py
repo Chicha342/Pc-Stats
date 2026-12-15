@@ -4,6 +4,7 @@ the points stand in even rows. Run from the project root: python scripts/art/for
 
 A point is 12 bytes: x, y, z and the second material as int16 (1 = 8192), the normal as int8, one spare byte."""
 import os
+import sys
 
 import numpy as np
 
@@ -87,28 +88,40 @@ def games(p):  # gamepad
     return union(body, *sticks, cross), buttons
 
 
-def music(p):  # a pair of wireless earbuds
-    main, gold = [], []
-    for s, lift in ((-1, 0.09), (1, -0.07)):
-        # every bud in its own axes: x looks outwards, z to the viewer
-        q = turn(p - v(s * 0.78, lift, 0), 2, s * 0.16) * v(s, 1, 1)
-        head = (length((q - v(0, 0.52, 0)) / v(0.43, 0.4, 0.37)) - 1) * 0.36
-        stem = capsule(q, (0.17, 0.5, -0.06), (0.17, -0.8, -0.06), 0.155)
-        d = v(-0.66, 0.06, 0.75) / length(v(-0.66, 0.06, 0.75))
-        c = v(0, 0.5, 0)
-        body = smooth(smooth(head, stem, 0.24), capsule(q, c, c + d * 0.46, 0.19), 0.12)
-        # a pressed strip on the stem, where the finger goes
-        main.append(np.maximum(body, -capsule(q, (0.17, -0.2, 0.13), (0.17, -0.5, 0.13), 0.06)))
-        # soft tip: a dome with an opening
-        w = q - c - d * 0.56
-        along = w @ d
-        off = np.sqrt(np.maximum((w * w).sum(-1) - along**2, 0))
-        e = np.stack([off - 0.27 + 0.3 * np.maximum(along + 0.1, 0) + 0.06, np.abs(along) - 0.15 + 0.06], -1)
-        dome = (length(np.maximum(e, 0)) + np.minimum(e.max(-1), 0) - 0.06) * 0.85
-        gold.append(np.maximum(dome, -np.maximum(off - 0.085, 0.07 - along)))
-        # metal end of the stem
-        gold.append(cylinder(q - v(0.17, -0.9, -0.06), 1, 0.162, 0.055, 0.03))
-    return union(*main), union(*gold)
+def music(p):  # over-ear headphones
+    q = np.abs(p) * v(1, 0, 1) + p * v(0, 1, 0)  # the two halves are alike, so are front and back
+    x, y, z = q[..., 0], q[..., 1], q[..., 2]
+
+    def plate(a, b, half_a, half_b, r):
+        d = np.stack([np.abs(a) - half_a + r, np.abs(b) - half_b + r], -1)
+        return length(np.maximum(d, 0)) + np.minimum(d.max(-1), 0) - r
+
+    # the arc over the head: wide on the top, narrow where it meets the sliders
+    up = y + 0.12
+    off = np.hypot(x, up / 1.08) - 0.86
+    angle = np.arctan2(x, up / 1.08)  # 0 on the top
+    wide = 0.1 + 0.11 * np.clip(np.cos(angle), 0, 1)
+    band = np.maximum(plate(off, z, 0.05, wide, 0.045), 0.2 - y) * 0.9
+    # soft lining, stitched into rolls
+    roll = 0.055 + 0.012 * np.abs(np.cos(angle * 7.5))
+    lining = np.maximum(plate(off + 0.07, z, roll, wide - 0.02, 0.05), np.abs(angle) - 0.84) * 0.75
+    slider = np.maximum(plate(off, z, 0.03, 0.07, 0.02), np.abs(y - 0.14) - 0.12)
+
+    # a cup in its own axes: x looks outwards
+    c = turn(q - v(0.86, -0.4, 0), 2, -0.09) * v(1, 1 / 1.16, 1)
+    cx, r = c[..., 0], np.hypot(c[..., 1], c[..., 2])
+    # a fork holds the cup on two pivots
+    fork = np.maximum(plate(r - 0.5, cx - 0.06, 0.04, 0.055, 0.035), -0.03 - c[..., 1])
+    pivot = cylinder(c - v(0.06, 0, 0.5), 2, 0.075, 0.07, 0.03)
+    neck = capsule(q, (0.875, 0.03, 0), (0.905, 0.13, 0), 0.05)
+    cushion = plate(r - 0.32, cx + 0.13, 0.14, 0.13, 0.12)
+    inside = cylinder(c - v(-0.07, 0, 0), 0, 0.24, 0.05)
+    shell = cylinder(c - v(0.06, 0, 0), 0, 0.45, 0.1, 0.07)
+    dish = cylinder(c - v(0.2, 0, 0), 0, 0.32, 0.085, 0.04)  # the outer face is sunk
+    shell = np.maximum(shell, -dish)
+    cap = cylinder(c - v(0.11, 0, 0), 0, 0.19, 0.06, 0.04)
+    ring = np.hypot(r - 0.315, cx - 0.15) - 0.045
+    return union(band, lining, fork, neck, cushion, inside, shell, cap), union(slider, pivot, ring)
 
 
 def reports(p):  # columns that grow
@@ -226,6 +239,9 @@ def save(name, pts):
 
 
 if __name__ == "__main__":
+    # names after the command: only these figures
     for f in (apps, games, music, reports, calendar, goals, history):
-        save(f.__name__, scan(f))
-    save("sites", globe())
+        if len(sys.argv) < 2 or f.__name__ in sys.argv:
+            save(f.__name__, scan(f))
+    if len(sys.argv) < 2 or "sites" in sys.argv:
+        save("sites", globe())

@@ -23,7 +23,7 @@ const POSE: Record<FigureName, { rest: [number, number]; scale: number; spin?: b
   games: { rest: [-0.42, 0.5], scale: 1 },
   goals: { rest: [0.45, 0.2], scale: 0.92 },
   history: { rest: [0.42, 0.18], scale: 0.82 },
-  music: { rest: [0.16, 0.14], scale: 0.98 },
+  music: { rest: [0.6, 0.12], scale: 0.91 },
   reports: { rest: [0.5, 0.3], scale: 0.84 },
   sites: { rest: [0, 0.32], scale: 0.95, spin: true },
 };
