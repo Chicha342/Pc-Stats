@@ -155,6 +155,17 @@ pub fn apply_settings(app: &AppHandle, state: &AppState, settings: Settings) -> 
     Ok(s)
 }
 
+/// Look of the app (theme, design…) as the UI wrote it; None until the first save.
+#[tauri::command]
+pub async fn get_ui_prefs(state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    settings::load_ui(&state.real.lock().unwrap()).map_err(err)
+}
+
+#[tauri::command]
+pub async fn set_ui_prefs(state: State<'_, AppState>, prefs: String) -> CmdResult<()> {
+    settings::save_ui(&state.real.lock().unwrap(), &prefs).map_err(err)
+}
+
 #[tauri::command]
 pub async fn regenerate_demo(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
     state.ensure_demo(true).map_err(err)?;

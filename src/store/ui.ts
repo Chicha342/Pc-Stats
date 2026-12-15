@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { savePrefs } from "../lib/prefs";
 import type { Period } from "../lib/period";
 
 export type ThemeMode = "light" | "dark" | "auto";
@@ -29,7 +30,7 @@ interface UiState {
 }
 
 /**
- * UI-only preferences (theme, colour, language, transparency), kept in the webview's localStorage.
+ * UI-only preferences (theme, colour, language, transparency), kept in localStorage and the app's database (lib/prefs.ts).
  */
 export const useUi = create<UiState>()(
   persist(
@@ -49,6 +50,16 @@ export const useUi = create<UiState>()(
       setLang: (lang) => set({ lang }),
       setReduceTransparency: (reduceTransparency) => set({ reduceTransparency }),
     }),
-    { name: "pcstats-ui" },
+    {
+      name: "pcstats-ui",
+      storage: createJSONStorage(() => ({
+        getItem: (k) => localStorage.getItem(k),
+        setItem: (k, v) => {
+          localStorage.setItem(k, v);
+          void savePrefs();
+        },
+        removeItem: (k) => localStorage.removeItem(k),
+      })),
+    },
   ),
 );

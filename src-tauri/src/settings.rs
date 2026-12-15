@@ -61,8 +61,33 @@ pub fn save(conn: &Connection, s: &Settings) -> Result<()> {
     Ok(())
 }
 
+const UI_KEY: &str = "ui";
+
+/// UI preferences: opaque JSON owned by the frontend (src/lib/prefs.ts).
+pub fn load_ui(conn: &Connection) -> Result<Option<String>> {
+    Ok(conn.query_row("SELECT value FROM settings WHERE key = ?1", [UI_KEY], |r| r.get(0)).optional()?)
+}
+
+pub fn save_ui(conn: &Connection, json: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [UI_KEY, json],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ui_prefs_do_not_touch_settings() {
+        let c = crate::db::open_in_memory().unwrap();
+        assert_eq!(super::load_ui(&c).unwrap(), None);
+        super::save_ui(&c, "a").unwrap();
+        super::save_ui(&c, "b").unwrap();
+        assert_eq!(super::load_ui(&c).unwrap().as_deref(), Some("b"));
+        assert_eq!(super::load(&c).unwrap(), super::Settings::default());
+    }
+
     #[test]
     fn roundtrip_and_defaults() {
         let c = crate::db::open_in_memory().unwrap();

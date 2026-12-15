@@ -121,6 +121,8 @@ pub fn run() {
             commands::get_categories,
             commands::update_app,
             commands::get_settings,
+            commands::get_ui_prefs,
+            commands::set_ui_prefs,
             commands::update_settings,
             commands::regenerate_demo,
             commands::get_games,
