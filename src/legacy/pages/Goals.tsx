@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
@@ -54,8 +54,26 @@ function TargetIcon({ g, size = 40 }: { g: Pick<GoalStatus, "scope" | "targetId"
   );
 }
 
+/** One day of a goal: kept, missed, still running or not counted. */
+function DaySquare({ h, className }: { h: GoalStatus["history"][number]; className: string }) {
+  const { i18n } = useTranslation();
+  const day = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short" }).format(parseDay(h.day));
+  return (
+    <span
+      title={`${day} — ${h.state === "before" ? "—" : formatDuration(h.ms)}`}
+      className={className}
+      style={{
+        background:
+          h.state === "met" ? "#1fbf7a" : h.state === "missed" ? "#ff4d6d" : h.state === "today" ? "color-mix(in oklab, var(--accent) 45%, transparent)" : "var(--control-bg)",
+        opacity: h.state === "before" ? 0.4 : 1,
+        outline: h.state === "today" ? "1.5px solid var(--accent)" : undefined,
+      }}
+    />
+  );
+}
+
 function GoalCard({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { name, days } = useGoalText();
   const save = useSaveGoal();
   const del = useDeleteGoal();
@@ -75,7 +93,6 @@ function GoalCard({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
         : left > 0
           ? t("goals.leftGoal", { v: formatDuration(left) })
           : t("goals.done");
-  const fmtDay = (k: string) => new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short" }).format(parseDay(k));
   const input: GoalInput = { kind: g.kind, scope: g.scope, targetId: g.targetId, minutes: g.minutes, weekdays: g.weekdays, notify: g.notify, enabled: g.enabled };
 
   return (
@@ -146,17 +163,7 @@ function GoalCard({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
           {g.trackedDays > 0 && <div className="text-[13px] text-[var(--text-2)]">{t("goals.kept", { a: g.keptDays, b: g.trackedDays })}</div>}
           <div className="ml-auto flex gap-1" aria-label={t("goals.last14")}>
             {g.history.map((h) => (
-              <span
-                key={h.day}
-                title={`${fmtDay(h.day)} — ${h.state === "before" ? "—" : formatDuration(h.ms)}`}
-                className="h-4 w-4 rounded-[5px]"
-                style={{
-                  background:
-                    h.state === "met" ? "#1fbf7a" : h.state === "missed" ? "#ff4d6d" : h.state === "today" ? "color-mix(in oklab, var(--accent) 45%, transparent)" : "var(--control-bg)",
-                  opacity: h.state === "before" ? 0.4 : 1,
-                  outline: h.state === "today" ? "1.5px solid var(--accent)" : undefined,
-                }}
-              />
+              <DaySquare key={h.day} h={h} className="h-4 w-4 rounded-[5px]" />
             ))}
           </div>
         </div>
@@ -360,6 +367,64 @@ function Editor({ initial, id, onClose }: { initial: GoalInput; id?: number; onC
   );
 }
 
+/** A number on the left, what it is made of on the right. */
+function Summary({ label, value, hint, children }: { label: string; value: ReactNode; hint: string; children: ReactNode }) {
+  return (
+    <GlassPanel className="flex items-center gap-6 p-5">
+      <div className="w-[38%] max-w-56 shrink-0">
+        <div className="text-[13px] font-medium text-[var(--text-2)]">{label}</div>
+        <div className="mt-2 text-[34px] leading-none font-bold tracking-[-0.03em] tabular-nums">{value}</div>
+        <div className="mt-2 text-[13px] text-[var(--text-2)]">{hint}</div>
+      </div>
+      <div className="min-w-0 flex-1 border-l border-[var(--hairline)] pl-6">{children}</div>
+    </GlassPanel>
+  );
+}
+
+/** Today's progress of every active goal. */
+function TodayBars({ goals }: { goals: GoalStatus[] }) {
+  const { name } = useGoalText();
+  return (
+    <ul className={`grid gap-x-5 gap-y-3 ${goals.length > 2 ? "grid-cols-2 [&>li:last-child:nth-child(odd)]:col-span-2" : "grid-cols-1"}`}>
+      {goals.map((g) => {
+        const target = g.minutes * 60_000;
+        return (
+          <li key={g.id} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-2 text-[13px]">
+              <span className="truncate font-medium">{name(g)}</span>
+              <span className="shrink-0 text-[12px] text-[var(--text-2)] tabular-nums">{Math.round((g.todayMs / target) * 100)}%</span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--control-bg)]">
+              <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(1, g.todayMs / target) * 100}%`, background: progressColor(g) }} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The last 14 days of one goal, large. */
+function LastDays({ g }: { g: GoalStatus | undefined }) {
+  const { t } = useTranslation();
+  const { name } = useGoalText();
+  if (!g) return null;
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+        <span className="truncate font-medium">{name(g)}</span>
+        <span className="shrink-0 text-[12px] text-[var(--text-2)]">{t("goals.best", { count: g.bestStreak })}</span>
+      </div>
+      <div className="mt-2 flex gap-1" aria-label={t("goals.last14")}>
+        {g.history.map((h) => (
+          <DaySquare key={h.day} h={h} className="h-7 min-w-0 flex-1 rounded-[6px]" />
+        ))}
+      </div>
+      <div className="mt-1.5 text-[12px] text-[var(--text-3)]">{t("goals.last14")}</div>
+    </>
+  );
+}
+
 const NEW: GoalInput = { kind: "limit", scope: "category", targetId: null, minutes: 60, weekdays: ALL_DAYS, notify: true, enabled: true };
 
 export default function Goals() {
@@ -373,6 +438,8 @@ export default function Goals() {
   const active = goals?.filter((g) => g.enabled && g.activeToday) ?? [];
   const keptToday = active.filter((g) => (g.kind === "goal" ? g.reachedToday : g.todayMs <= g.minutes * 60_000)).length;
   const bestStreak = Math.max(0, ...(goals?.map((g) => g.streak) ?? []));
+  // whose days to show next to the streak: the goal that holds it, an enabled one when there is none
+  const leader = goals?.find((g) => g.streak > 0 && g.streak === bestStreak) ?? active[0] ?? goals?.[0];
 
   return (
     <>
@@ -388,29 +455,37 @@ export default function Goals() {
       {!isTauri() && <p className="mb-4 text-[14px] text-[var(--text-2)]">{t("overview.browserOnly")}</p>}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="xl:col-span-3">
-          <div className="grid h-full grid-cols-2 gap-4">
-            <GlassPanel className="p-5">
-              <div className="text-[13px] font-medium text-[var(--text-2)]">{t("goals.today")}</div>
-              <div className="mt-2 text-[34px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-                {keptToday}
-                <span className="text-[20px] text-[var(--text-3)]"> / {active.length}</span>
-              </div>
-              <div className="mt-2 text-[13px] text-[var(--text-2)]">{t("goals.todayHint")}</div>
-            </GlassPanel>
-            <GlassPanel className="p-5">
-              <div className="text-[13px] font-medium text-[var(--text-2)]">{t("goals.bestNow")}</div>
-              <div className="mt-2 flex items-center gap-2 text-[34px] leading-none font-bold tracking-[-0.03em] tabular-nums">
-                <Flame size={28} className="text-[#ff7a45]" /> {bestStreak}
-              </div>
-              <div className="mt-2 text-[13px] text-[var(--text-2)]">{t("goals.daysInRow", { count: bestStreak })}</div>
-            </GlassPanel>
+        {!!goals?.length && (
+          <div className="grid auto-rows-fr grid-cols-1 gap-4 xl:col-span-3">
+            <Summary
+              label={t("goals.today")}
+              value={
+                <>
+                  {keptToday}
+                  <span className="text-[20px] text-[var(--text-3)]"> / {active.length}</span>
+                </>
+              }
+              hint={t("goals.todayHint")}
+            >
+              {active.length > 0 ? <TodayBars goals={active} /> : <p className="text-[14px] text-[var(--text-2)]">{t("goals.restDay")}</p>}
+            </Summary>
+            <Summary
+              label={t("goals.bestNow")}
+              value={
+                <span className="flex items-center gap-2">
+                  <Flame size={28} className={bestStreak > 0 ? "text-[#ff7a45]" : "text-[var(--text-3)]"} /> {bestStreak}
+                </span>
+              }
+              hint={t("goals.daysInRow", { count: bestStreak })}
+            >
+              <LastDays g={leader} />
+            </Summary>
           </div>
-        </div>
-        <ProductivityCard data={prod} className="xl:col-span-2" />
+        )}
+        <ProductivityCard data={prod} className={goals?.length ? "xl:col-span-2" : "xl:col-span-5"} />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2 xl:[&>*:last-child:nth-child(odd)]:col-span-2">
         <AnimatePresence initial={false}>
           {goals?.map((g) => (
             <GoalCard

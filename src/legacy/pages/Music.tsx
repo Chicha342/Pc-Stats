@@ -181,23 +181,23 @@ export default function Music() {
                 )}
               </div>
             </GlassPanel>
-            <GlassPanel className="p-5 xl:col-span-3">
+            <GlassPanel className="flex flex-col p-5 xl:col-span-3">
               <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("music.byDay")}</div>
               <UsageChart data={data?.daily ?? []} color={MUSIC_COLOR} />
             </GlassPanel>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-            <GlassPanel className="p-5 xl:col-span-3">
+            <GlassPanel className="flex flex-col p-5 xl:col-span-3">
               <div className="mb-2 text-[17px] font-semibold tracking-[-0.01em]">{t("music.topTracks")}</div>
-              <ol>
+              <ol className="flex flex-1 flex-col">
                 {tracks.map((tr, i) => (
                   <motion.li
                     key={tr.id}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ type: "spring", stiffness: 300, damping: 30, delay: Math.min(i % TOP_TRACKS, 15) * 0.02 }}
-                    className="flex items-center gap-3 border-t border-[var(--hairline)] py-2.5 first:border-t-0"
+                    className="flex grow items-center gap-3 border-t border-[var(--hairline)] py-2.5 first:border-t-0"
                   >
                     <span className="w-6 text-right text-[13px] text-[var(--text-3)] tabular-nums">{i + 1}</span>
                     <Cover id={tr.id} seed={tr.title} hasCover={tr.hasCover} size={40} radius={8} />
@@ -223,11 +223,12 @@ export default function Music() {
               )}
             </GlassPanel>
 
-            <div className="flex flex-col gap-4 xl:col-span-2">
-              <GlassPanel className="p-5">
+            {/* Level with the first tracks; the full list is far longer, the column then follows the scroll. */}
+            <div className={`flex flex-col gap-4 xl:col-span-2 ${allTracks ? "xl:sticky xl:top-0 xl:self-start" : ""}`}>
+              <GlassPanel className="flex grow flex-col p-5">
                 <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("music.topArtists")}</div>
-                <div className="grid grid-cols-3 gap-3">
-                  {data?.artists.slice(0, 9).map((a, i) => (
+                <div className="grid grow grid-cols-3 content-between gap-3">
+                  {data?.artists.slice(0, 12).map((a, i) => (
                     <motion.div
                       key={a.name}
                       initial={{ opacity: 0, scale: 0.94 }}

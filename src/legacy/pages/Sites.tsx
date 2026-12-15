@@ -7,6 +7,7 @@ import { PageHeader } from "../components/PageHeader";
 import { GlassPanel } from "../components/GlassPanel";
 import { PeriodPicker } from "../components/PeriodPicker";
 import { UsageChart } from "../components/UsageChart";
+import { CategorySplit } from "../components/CategorySplit";
 import { HourDistribution } from "../components/HourDistribution";
 import { AppIcon } from "../components/AppIcon";
 import { AnimatedNumber } from "../components/AnimatedNumber";
@@ -96,7 +97,6 @@ export default function Sites() {
 
   const list = (data?.sites ?? []).filter((s) => !q || s.name.toLowerCase().includes(q.toLowerCase()));
   const top = data?.sites[0];
-  const catTotal = data?.categories.reduce((a, [, ms]) => a + ms, 0) ?? 0;
   const empty = data && data.sites.length === 0;
 
   return (
@@ -138,30 +138,11 @@ export default function Sites() {
           </GlassPanel>
 
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <GlassPanel className="p-5">
+            <GlassPanel className="flex flex-col p-5">
               <div className="mb-4 text-[17px] font-semibold tracking-[-0.01em]">{t("overview.categories")}</div>
-              <div className="flex h-3 overflow-hidden rounded-full bg-[var(--control-bg)]">
-                {data?.categories.map(([k, ms]) => (
-                  <motion.div
-                    key={k}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${(ms / (catTotal || 1)) * 100}%` }}
-                    transition={{ type: "spring", stiffness: 120, damping: 22 }}
-                    style={{ background: CAT_COLOR[k] ?? CAT_COLOR.other }}
-                  />
-                ))}
-              </div>
-              <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5">
-                {data?.categories.map(([k, ms]) => (
-                  <li key={k} className="flex items-center gap-2 text-[14px]">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: CAT_COLOR[k] ?? CAT_COLOR.other }} />
-                    <span className="flex-1 truncate">{t(`categories.${k}`)}</span>
-                    <span className="text-[var(--text-2)] tabular-nums">{Math.round((ms / (catTotal || 1)) * 100)}%</span>
-                  </li>
-                ))}
-              </ul>
+              <CategorySplit items={(data?.categories ?? []).map(([key, ms]) => ({ key, ms, color: CAT_COLOR[key] ?? CAT_COLOR.other }))} />
             </GlassPanel>
-            <GlassPanel className="p-5">
+            <GlassPanel className="flex flex-col p-5">
               <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("sites.byHour")}</div>
               <HourDistribution hours={data?.hours ?? new Array(24).fill(0)} color={SITE_COLOR} />
             </GlassPanel>

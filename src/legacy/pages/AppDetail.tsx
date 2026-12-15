@@ -221,7 +221,7 @@ export default function AppDetail() {
 
       {d.isGame && <GameCompleted id={d.id} completedAt={d.completedAt} playMs={d.completedPlayMs} allTimeMs={d.allTimeMs} />}
 
-      <div className={`grid grid-cols-2 gap-4 lg:grid-cols-3 ${showBg ? "xl:grid-cols-7" : "xl:grid-cols-6"}`}>
+      <div className={`grid grid-cols-2 gap-4 lg:grid-cols-3 ${showBg ? "max-lg:[&>*:last-child]:col-span-2 lg:max-xl:[&>*:last-child]:col-span-3 xl:grid-cols-7" : "xl:grid-cols-6"}`}>
         <Stat icon={Clock3} label={t("apps.total")} value={<AnimatedNumber value={d.ms} format={formatDuration} />} />
         <Stat icon={Layers} label={t("apps.sessions")} value={<AnimatedNumber value={d.sessions} />} />
         <Stat icon={Timer} label={t("detail.avgSession")} value={formatDuration(avg)} />

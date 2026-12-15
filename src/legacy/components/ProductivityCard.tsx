@@ -62,11 +62,11 @@ export function ProductivityCard({ data, className = "" }: { data: Productivity 
   const days = data?.daily.slice(-14) ?? [];
 
   return (
-    <GlassPanel className={`p-5 ${className}`}>
+    <GlassPanel className={`flex flex-col p-5 ${className}`}>
       <div className="mb-3 flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
         <Gauge size={18} className="text-[var(--accent)]" /> {t("productivity.title")}
       </div>
-      <div className="flex items-center gap-5">
+      <div className="flex flex-1 items-center gap-5">
         <Ring score={s} />
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-semibold">{t(`productivity.${verdict}`)}</div>

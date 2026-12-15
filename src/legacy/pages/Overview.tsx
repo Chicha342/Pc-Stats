@@ -8,6 +8,7 @@ import { AnimatedNumber } from "../components/AnimatedNumber";
 import { HourlyChart } from "../components/HourlyChart";
 import { useOverview, useProductivity, useSettings, useUpdateSettings, useGoals } from "../../hooks/useData";
 import { ProductivityCard } from "../components/ProductivityCard";
+import { CategorySplit } from "../components/CategorySplit";
 import { dayKey, rangeFor } from "../../lib/period";
 import { useMemo } from "react";
 import { formatDuration } from "../../lib/format";
@@ -53,7 +54,11 @@ function GoalsToday() {
           {t("goals.all")}
         </Link>
       </div>
-      <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        className={`grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2 ${
+          goals.length % 3 === 0 ? "xl:grid-cols-3 xl:[&>*:last-child:nth-child(odd)]:col-span-1" : ""
+        }`}
+      >
         {goals.map((g) => {
           const target = g.minutes * 60_000;
           const p = Math.min(1, g.todayMs / target);
@@ -199,34 +204,12 @@ function TopApps({ data }: { data: OverviewData }) {
 
 function Categories({ data }: { data: OverviewData }) {
   const { t } = useTranslation();
-  const total = data.categories.reduce((s, c) => s + c.ms, 0) || 1;
   return (
-    <GlassPanel className="p-5">
+    <GlassPanel className="flex h-full flex-col p-5">
       <div className="mb-4 flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
         <LayoutGrid size={18} className="text-[var(--accent)]" /> {t("overview.categories")}
       </div>
-      <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-[var(--control-bg)]">
-        {data.categories.map((c) => (
-          <motion.div
-            key={c.key}
-            style={{ background: c.color }}
-            initial={{ width: 0 }}
-            animate={{ width: `${(c.ms / total) * 100}%` }}
-            transition={{ type: "spring", stiffness: 120, damping: 22 }}
-          />
-        ))}
-      </div>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-[14px]">
-        {data.categories.map((c) => (
-          <li key={c.key} className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
-              {t(`categories.${c.key}`, { defaultValue: c.key })}
-            </span>
-            <span className="text-[var(--text-2)] tabular-nums">{Math.round((c.ms / total) * 100)}%</span>
-          </li>
-        ))}
-      </ul>
+      <CategorySplit items={data.categories} />
     </GlassPanel>
   );
 }

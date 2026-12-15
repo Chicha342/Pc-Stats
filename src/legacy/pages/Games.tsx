@@ -243,7 +243,7 @@ export default function Games() {
             <UsageChart data={data?.daily ?? []} color={GAME_COLOR} />
           </GlassPanel>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 lg:max-2xl:[&>*:last-child:nth-child(odd)]:col-span-2 2xl:grid-cols-3 2xl:[&>*:last-child:nth-child(3n+1)]:col-span-3 2xl:[&>*:last-child:nth-child(3n+2)]:col-span-2">
             {data?.games.map((g, i) => (
               <GameTile key={g.id} g={g} i={i} max={data.games[0].ms} live={g.id === data.liveGameId} />
             ))}

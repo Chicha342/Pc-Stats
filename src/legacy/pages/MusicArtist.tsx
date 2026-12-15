@@ -94,18 +94,19 @@ export default function MusicArtist() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <GlassPanel className="p-5 xl:col-span-3">
+        <GlassPanel className="flex flex-col p-5 xl:col-span-3">
           <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("music.byDay")}</div>
           <UsageChart data={d.daily} color={MUSIC_COLOR} />
         </GlassPanel>
-        <GlassPanel className="p-5 xl:col-span-2">
+        <GlassPanel className="flex flex-col p-5 xl:col-span-2">
           <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("music.artist.byHour")}</div>
           <HourDistribution hours={d.hourly} color={MUSIC_COLOR} height={220} />
         </GlassPanel>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <GlassPanel className="p-5 xl:col-span-3">
+      {/* One under the other: an artist has ten tracks but often a single album. */}
+      <div className="mt-4 flex flex-col gap-4">
+        <GlassPanel className="p-5">
           <div className="mb-2 text-[17px] font-semibold tracking-[-0.01em]">{t("music.artist.tracks")}</div>
           {d.tracks.length === 0 && <p className="py-6 text-center text-[14px] text-[var(--text-2)]">{t("music.artist.notInPeriod")}</p>}
           <ol>
@@ -139,12 +140,12 @@ export default function MusicArtist() {
           )}
         </GlassPanel>
 
-        <GlassPanel className="p-5 xl:col-span-2">
+        <GlassPanel className="p-5">
           <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("music.artist.albums")}</div>
           {d.albums.length === 0 ? (
             <p className="py-6 text-center text-[14px] text-[var(--text-2)]">{t("music.artist.noAlbums")}</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2 md:[&>li:last-child:nth-child(odd)]:col-span-2">
               {d.albums.map((a) => (
                 <li key={a.name} className="flex items-center gap-3">
                   <Cover id={a.coverTrackId} seed={a.name} hasCover={a.coverTrackId !== null} size={44} radius={9} />

@@ -52,13 +52,13 @@ function WeekdayBars({ values }: { values: number[] }) {
     new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(new Date(2024, 0, 1 + i)),
   );
   return (
-    <div className="flex h-[150px] items-end gap-3">
+    <div className="flex min-h-[150px] flex-1 items-stretch gap-3">
       {values.map((v, i) => (
-        <div key={i} className="flex h-full flex-1 flex-col items-center gap-2">
-          <div className="flex w-full flex-1 items-end">
+        <div key={i} className="flex flex-1 flex-col items-center gap-2">
+          <div className="relative w-full flex-1">
             <motion.div
               title={formatDuration(v)}
-              className="w-full rounded-[8px] bg-gradient-to-t from-[#5b6cff] to-[#a855f7]"
+              className="absolute inset-x-0 bottom-0 rounded-[8px] bg-gradient-to-t from-[#5b6cff] to-[#a855f7]"
               initial={{ height: 0 }}
               animate={{ height: `${(v / max) * 100}%` }}
               transition={{ type: "spring", stiffness: 140, damping: 22, delay: i * 0.03 }}
@@ -73,7 +73,7 @@ function WeekdayBars({ values }: { values: number[] }) {
 
 function Extra({ icon: Icon, label, gradient, children }: { icon: typeof Timer; label: string; gradient: string; children: React.ReactNode }) {
   return (
-    <GlassPanel className="flex items-center gap-4 p-4">
+    <GlassPanel className="flex grow items-center gap-4 p-4">
       <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-white shadow-md" style={{ background: gradient }}>
         <Icon size={20} />
       </div>
@@ -182,7 +182,7 @@ export default function Reports() {
       </div>
 
       {/* Highlights */}
-      <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-5">
+      <div className="mt-4 grid grid-cols-2 gap-4 max-xl:[&>*:last-child]:col-span-2 xl:grid-cols-5">
         <Highlight
           icon={CalendarDays}
           label={t("reports.busiestDay")}
@@ -217,22 +217,22 @@ export default function Reports() {
 
       {/* Charts */}
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <GlassPanel className="p-5 xl:col-span-3">
+        <GlassPanel className="flex flex-col p-5 xl:col-span-3">
           <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{r && r.days > 1 ? t("reports.byDay") : t("reports.byHour")}</div>
           {r && r.days > 1 ? <UsageChart data={r.daily} /> : <HourDistribution hours={r?.byHour ?? new Array(24).fill(0)} height={220} />}
         </GlassPanel>
-        <GlassPanel className="p-5 xl:col-span-2">
+        <GlassPanel className="flex flex-col p-5 xl:col-span-2">
           <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{r && r.days >= 14 ? t("reports.byWeekday") : t("reports.byHour")}</div>
           {r && r.days >= 14 ? <WeekdayBars values={r.byWeekday} /> : <HourDistribution hours={r?.byHour ?? new Array(24).fill(0)} />}
         </GlassPanel>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <GlassPanel className="p-5 xl:col-span-3">
+        <GlassPanel className="flex flex-col p-5 xl:col-span-3">
           <div className="mb-2 text-[17px] font-semibold tracking-[-0.01em]">{t("reports.topApps")}</div>
-          <ol>
+          <ol className="flex flex-1 flex-col">
             {r?.topApps.map((a, i) => (
-              <li key={a.id} className="flex items-center gap-3 border-t border-[var(--hairline)] py-2.5 first:border-t-0">
+              <li key={a.id} className="flex grow items-center gap-3 border-t border-[var(--hairline)] py-2.5 first:border-t-0">
                 <span className="w-5 text-right text-[13px] text-[var(--text-3)] tabular-nums">{i + 1}</span>
                 <AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={32} />
                 <Link to={`/apps/${a.id}`} className="min-w-0 flex-1 truncate text-[15px] font-medium hover:underline">
@@ -247,14 +247,14 @@ export default function Reports() {
           </ol>
         </GlassPanel>
         <div className="flex flex-col gap-4 xl:col-span-2">
-          <GlassPanel className="p-5">
+          <GlassPanel className="flex grow flex-col p-5">
             <div className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("overview.categories")}</div>
             <div className="flex h-3 overflow-hidden rounded-full bg-[var(--control-bg)]">
               {r?.categories.map((c) => (
                 <div key={c.key} style={{ width: `${(c.ms / (catTotal || 1)) * 100}%`, background: c.color }} />
               ))}
             </div>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-3 flex grow flex-col justify-between gap-2">
               {r?.categories.map((c) => (
                 <li key={c.key} className="flex items-center gap-2 text-[14px]">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />

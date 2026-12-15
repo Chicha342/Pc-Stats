@@ -1,5 +1,6 @@
 import { useEntryAnimation } from "../hooks/useEntryAnimation";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartBox } from "./ChartBox";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { useTranslation } from "react-i18next";
 import { durationTicks, formatDuration, formatShort } from "../../lib/format";
 import { parseDay } from "../../lib/period";
@@ -67,8 +68,7 @@ export function UsageChart({ data, color = "var(--accent)", height = 220 }: { da
     </>
   );
   return (
-    <div className="w-full" style={{ height }}>
-      <ResponsiveContainer>
+    <ChartBox height={height}>
         {long ? (
           <AreaChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: -8 }}>
             {common}
@@ -80,7 +80,6 @@ export function UsageChart({ data, color = "var(--accent)", height = 220 }: { da
             <Bar dataKey="ms" fill={`url(#${gid})`} radius={[6, 6, 2, 2]} maxBarSize={42} animationDuration={700} isAnimationActive={entry} />
           </BarChart>
         )}
-      </ResponsiveContainer>
-    </div>
+    </ChartBox>
   );
 }
