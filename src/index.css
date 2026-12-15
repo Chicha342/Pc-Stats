@@ -383,10 +383,15 @@ input[type="range"] {
     display: flex;
     flex: 1;
     flex-direction: column;
-    justify-content: space-between;
   }
-  .fill-y > .split > ul {
-    justify-content: space-around;
+  /* the bar and the rows share the spare height, a short list does not fall apart */
+  .fill-y > .split > .seg-bar {
+    flex: 1 0 36px;
+    max-height: 88px;
+  }
+  .fill-y > .split > ul > li {
+    flex: 1 0 auto;
+    max-height: 58px;
   }
 
   /* rows of settings stand in two columns; `wide` takes both */
@@ -428,7 +433,58 @@ input[type="range"] {
     border-bottom: 0;
   }
 
-  /* ---------- Bars ---------- */
+  /* ---------- Data ---------- */
+  /* Every mark is a sheet of card: it comes out of the plate, is strongest at its value and has a lit edge there.
+     The colour is given in --c, the brand colour without it. */
+  .tone {
+    --tone: var(--c, var(--liquid));
+    --tone-lo: color-mix(in oklab, var(--tone) 66%, var(--plate));
+    --tone-lip: color-mix(in oklab, var(--tone) 55%, #fff);
+  }
+  .columns {
+    transition: opacity 0.12s;
+  }
+  .plot[data-picked] .columns {
+    opacity: 0.42;
+  }
+  .riser {
+    border-radius: 5px 5px 0 0;
+    background: linear-gradient(var(--tone), var(--tone-lo));
+    box-shadow: inset 0 2px 0 var(--tone-lip);
+  }
+  /* parts of a whole: ends of the bar are rounder than its cuts */
+  .seg,
+  .zone {
+    border-radius: 3px;
+  }
+  .seg-bar > :first-child {
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+  }
+  .seg-bar > :last-child {
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+  }
+  .seg {
+    background: linear-gradient(var(--tone) 30%, color-mix(in oklab, var(--tone) 84%, var(--plate)));
+    box-shadow: inset 0 2px 0 var(--tone-lip);
+  }
+  .rise .seg-bar {
+    transform-origin: left;
+    animation: fill 0.45s cubic-bezier(0.22, 0.9, 0.3, 1) backwards;
+  }
+  .zone {
+    background: color-mix(in oklab, var(--tone) 26%, var(--plate));
+  }
+  .zone[data-on] {
+    background: var(--tone);
+    box-shadow: inset 0 2px 0 var(--tone-lip);
+  }
+  /* a bar without a track, a hairline goes on from its end */
+  .leader {
+    height: 12px;
+    background: linear-gradient(var(--etch-soft), var(--etch-soft)) center / 100% 1px no-repeat;
+  }
   .track {
     position: relative;
     overflow: hidden;
@@ -438,7 +494,8 @@ input[type="range"] {
   .fill {
     height: 100%;
     border-radius: 4px;
-    background: var(--liquid);
+    background: linear-gradient(90deg, var(--tone-lo, var(--liquid)), var(--tone, var(--liquid)));
+    box-shadow: inset -2px 0 0 var(--tone-lip, transparent);
     transform-origin: left;
   }
   /* entrances move whole shapes on the compositor: no layout, no repaint */
@@ -455,6 +512,12 @@ input[type="range"] {
   }
   .screen {
     animation: appear 0.12s ease-out;
+  }
+
+  /* a finished game: one wide picture, drawn for this strip */
+  .done-art {
+    background: var(--relief) var(--art-done) right center / cover;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
   }
 
   /* the way to the other design: a whole banner picture, never stretched past its size */
@@ -503,8 +566,10 @@ input[type="range"] {
   .data-head::before {
     background: var(--etch) !important;
   }
+  /* rows take some of the spare height, but a short list does not fall apart */
   .fill-y > .data-table > .data-row:not(.data-head) {
     flex: 1 0 auto;
+    max-height: 78px;
   }
   @container (max-width: 899px) {
     .data-row {
@@ -561,6 +626,10 @@ input[type="range"] {
 .scroll-area {
   overflow-y: auto;
   scrollbar-gutter: stable;
+}
+/* the screen is see-through, so without its own layer every scrolled frame would be painted anew */
+main.scroll-area {
+  will-change: scroll-position;
 }
 .scroll-area::-webkit-scrollbar {
   width: 12px;
@@ -661,6 +730,10 @@ html.reduce-transparency .top-bar {
   }
   .track,
   .fill,
+  .seg,
+  .zone,
+  .riser,
+  .done-art,
   .banner,
   .btn-liquid,
   .nav-item.active,

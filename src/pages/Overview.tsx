@@ -177,8 +177,10 @@ export default function Overview() {
   const { data: prod } = useProductivity(today);
   const catTotal = data?.categories.reduce((s, c) => s + c.ms, 0) || 1;
 
-  // early in the day the list is short: the goals stand under it, not below the whole block
-  const few = !data || data.topApps.length < 7;
+  // the list is a little shorter than its neighbour: the goals stand under it, not below the whole block
+  const few = !!data && data.topApps.length > 4 && data.topApps.length < 7;
+  // only some rows: the two lists stand side by side, the rest goes below them in full width
+  const short = !!data && data.topApps.length > 0 && data.topApps.length <= 4 && data.categories.length > 0;
   // nothing yesterday either: the tracker has just been installed or was off
   const first = !!data && !data.topApps.length && data.yesterdayByHour.every((ms) => !ms);
   const facts = useDayFacts(data, !!settings.data?.extraStats);
@@ -203,7 +205,7 @@ export default function Overview() {
                 <span className="h-3 w-3 rounded-[4px] bg-liquid" /> {t("overview.today")}
               </span>
               <span className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-[4px] bg-ink-3/40" /> {t("overview.yesterday")}
+                <span className="h-3 w-3 rounded-[4px] border-t-2 border-ink-3 bg-ink-3/25" /> {t("overview.yesterday")}
               </span>
             </ChartHead>
             <HourChart label={t("overview.byHour")} hours={data?.byHour ?? EMPTY} yesterday={data?.yesterdayByHour ?? EMPTY} current={new Date().getHours()} />
@@ -228,13 +230,14 @@ export default function Overview() {
           {data && data.categories.length > 0 && (
             <Section title={t("overview.categories")} className="fill-y flex-1">
               <Split
-                items={data.categories.map((c) => ({ key: c.key, color: c.color, ms: c.ms, label: t(`categories.${c.key}`, { defaultValue: c.key }), value: `${Math.round((c.ms / catTotal) * 100)}%` }))}
+                items={data.categories.map((c) => ({ key: c.key, color: c.color, ms: c.ms, label: t(`categories.${c.key}`, { defaultValue: c.key }), value: `${c.ms > 0 && c.ms / catTotal < 0.01 ? "<1" : Math.round((c.ms / catTotal) * 100)}%` }))}
               />
             </Section>
           )}
-          <ProductivityGauge data={prod} />
+          {!short && <ProductivityGauge data={prod} />}
         </div>
       </div>
+      {short && <ProductivityGauge data={prod} />}
       {!few && <GoalsToday columns />}
     </div>
   );

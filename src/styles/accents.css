@@ -1,26 +1,28 @@
 /* Colour profiles. Written by scripts/art/relief.py from tokens.css, do not edit by hand. */
 :root,
 [data-accent="green"] {
-  --art-apps: url("../assets/relief/green/apps.webp");
+  --art-apps: url("../assets/relief/green/apps.avif");
   --art-button: url("../assets/relief/green/button.webp");
-  --art-calendar: url("../assets/relief/green/calendar.webp");
-  --art-games: url("../assets/relief/green/games.webp");
-  --art-goals: url("../assets/relief/green/goals.webp");
-  --art-music: url("../assets/relief/green/music.webp");
-  --art-overview: url("../assets/relief/green/overview.webp");
-  --art-reports: url("../assets/relief/green/reports.webp");
-  --art-sites: url("../assets/relief/green/sites.webp");
+  --art-calendar: url("../assets/relief/green/calendar.avif");
+  --art-done: url("../assets/relief/green/done.webp");
+  --art-games: url("../assets/relief/green/games.avif");
+  --art-goals: url("../assets/relief/green/goals.avif");
+  --art-music: url("../assets/relief/green/music.avif");
+  --art-overview: url("../assets/relief/green/overview.avif");
+  --art-reports: url("../assets/relief/green/reports.avif");
+  --art-sites: url("../assets/relief/green/sites.avif");
 }
 [data-accent="ocean"] {
-  --art-apps: url("../assets/relief/ocean/apps.webp");
+  --art-apps: url("../assets/relief/ocean/apps.avif");
   --art-button: url("../assets/relief/ocean/button.webp");
-  --art-calendar: url("../assets/relief/ocean/calendar.webp");
-  --art-games: url("../assets/relief/ocean/games.webp");
-  --art-goals: url("../assets/relief/ocean/goals.webp");
-  --art-music: url("../assets/relief/ocean/music.webp");
-  --art-overview: url("../assets/relief/ocean/overview.webp");
-  --art-reports: url("../assets/relief/ocean/reports.webp");
-  --art-sites: url("../assets/relief/ocean/sites.webp");
+  --art-calendar: url("../assets/relief/ocean/calendar.avif");
+  --art-done: url("../assets/relief/ocean/done.webp");
+  --art-games: url("../assets/relief/ocean/games.avif");
+  --art-goals: url("../assets/relief/ocean/goals.avif");
+  --art-music: url("../assets/relief/ocean/music.avif");
+  --art-overview: url("../assets/relief/ocean/overview.avif");
+  --art-reports: url("../assets/relief/ocean/reports.avif");
+  --art-sites: url("../assets/relief/ocean/sites.avif");
   --ground: #e6eaed;
   --plate: #fbfcfd;
   --ink: #111a22;
@@ -73,15 +75,16 @@
   --glass-rim-low: rgba(245, 250, 255, 0.1);
 }
 [data-accent="amethyst"] {
-  --art-apps: url("../assets/relief/amethyst/apps.webp");
+  --art-apps: url("../assets/relief/amethyst/apps.avif");
   --art-button: url("../assets/relief/amethyst/button.webp");
-  --art-calendar: url("../assets/relief/amethyst/calendar.webp");
-  --art-games: url("../assets/relief/amethyst/games.webp");
-  --art-goals: url("../assets/relief/amethyst/goals.webp");
-  --art-music: url("../assets/relief/amethyst/music.webp");
-  --art-overview: url("../assets/relief/amethyst/overview.webp");
-  --art-reports: url("../assets/relief/amethyst/reports.webp");
-  --art-sites: url("../assets/relief/amethyst/sites.webp");
+  --art-calendar: url("../assets/relief/amethyst/calendar.avif");
+  --art-done: url("../assets/relief/amethyst/done.webp");
+  --art-games: url("../assets/relief/amethyst/games.avif");
+  --art-goals: url("../assets/relief/amethyst/goals.avif");
+  --art-music: url("../assets/relief/amethyst/music.avif");
+  --art-overview: url("../assets/relief/amethyst/overview.avif");
+  --art-reports: url("../assets/relief/amethyst/reports.avif");
+  --art-sites: url("../assets/relief/amethyst/sites.avif");
   --ground: #ebe9ed;
   --plate: #fcfcfc;
   --ink: #1c1621;
@@ -136,15 +139,16 @@
   --glass-rim-low: rgba(251, 248, 255, 0.1);
 }
 [data-accent="garnet"] {
-  --art-apps: url("../assets/relief/garnet/apps.webp");
+  --art-apps: url("../assets/relief/garnet/apps.avif");
   --art-button: url("../assets/relief/garnet/button.webp");
-  --art-calendar: url("../assets/relief/garnet/calendar.webp");
-  --art-games: url("../assets/relief/garnet/games.webp");
-  --art-goals: url("../assets/relief/garnet/goals.webp");
-  --art-music: url("../assets/relief/garnet/music.webp");
-  --art-overview: url("../assets/relief/garnet/overview.webp");
-  --art-reports: url("../assets/relief/garnet/reports.webp");
-  --art-sites: url("../assets/relief/garnet/sites.webp");
+  --art-calendar: url("../assets/relief/garnet/calendar.avif");
+  --art-done: url("../assets/relief/garnet/done.webp");
+  --art-games: url("../assets/relief/garnet/games.avif");
+  --art-goals: url("../assets/relief/garnet/goals.avif");
+  --art-music: url("../assets/relief/garnet/music.avif");
+  --art-overview: url("../assets/relief/garnet/overview.avif");
+  --art-reports: url("../assets/relief/garnet/reports.avif");
+  --art-sites: url("../assets/relief/garnet/sites.avif");
   --ground: #efe8e8;
   --plate: #fdfbfb;
   --ink: #241415;
@@ -197,15 +201,16 @@
   --glass-rim-low: rgba(255, 247, 248, 0.1);
 }
 [data-accent="gold"] {
-  --art-apps: url("../assets/relief/gold/apps.webp");
+  --art-apps: url("../assets/relief/gold/apps.avif");
   --art-button: url("../assets/relief/gold/button.webp");
-  --art-calendar: url("../assets/relief/gold/calendar.webp");
-  --art-games: url("../assets/relief/gold/games.webp");
-  --art-goals: url("../assets/relief/gold/goals.webp");
-  --art-music: url("../assets/relief/gold/music.webp");
-  --art-overview: url("../assets/relief/gold/overview.webp");
-  --art-reports: url("../assets/relief/gold/reports.webp");
-  --art-sites: url("../assets/relief/gold/sites.webp");
+  --art-calendar: url("../assets/relief/gold/calendar.avif");
+  --art-done: url("../assets/relief/gold/done.webp");
+  --art-games: url("../assets/relief/gold/games.avif");
+  --art-goals: url("../assets/relief/gold/goals.avif");
+  --art-music: url("../assets/relief/gold/music.avif");
+  --art-overview: url("../assets/relief/gold/overview.avif");
+  --art-reports: url("../assets/relief/gold/reports.avif");
+  --art-sites: url("../assets/relief/gold/sites.avif");
   --ground: #ece9e6;
   --plate: #fcfcfb;
   --ink: #1e170e;

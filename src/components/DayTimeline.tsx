@@ -100,7 +100,7 @@ function Lane({
                   background: striped
                     ? `repeating-linear-gradient(135deg, ${s.color} 0 5px, color-mix(in oklab, ${s.color} 55%, transparent) 5px 10px)`
                     : s.color,
-                  boxShadow: i > 0 ? "inset 1px 0 0 var(--ground)" : undefined,
+                  boxShadow: `${i > 0 ? "inset 1px 0 0 var(--ground), " : ""}inset 0 1.5px 0 color-mix(in oklab, ${s.color} 62%, white)`,
                 }}
               />
             ))}

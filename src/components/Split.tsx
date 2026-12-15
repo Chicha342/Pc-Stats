@@ -17,9 +17,9 @@ export function Split({ items }: { items: Part[] }) {
   if (!total) return null;
   return (
     <div className={`split ${rise}`}>
-      <div aria-hidden className="fill flex h-7 !bg-transparent gap-[2px] overflow-hidden rounded-[8px]">
+      <div aria-hidden className="seg-bar flex h-9 gap-[3px]">
         {rows.map((r) => (
-          <div key={r.key} className="min-w-[3px]" style={{ flex: `${r.ms} 0 0px`, background: r.color }} />
+          <div key={r.key} className="seg tone min-w-[5px]" style={{ flex: `${r.ms} 0 0px`, "--c": r.color } as React.CSSProperties} />
         ))}
       </div>
       <ul className="mt-4">

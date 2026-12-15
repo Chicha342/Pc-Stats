@@ -125,13 +125,13 @@ def ramp(v, stops):
     return np.stack([np.interp(v, xs, cs[:, i]) for i in range(3)], -1)
 
 
-def save(name, rgb, size, q=86):
+def save(name, rgb, size, q=86, kind="webp"):
     rgb = np.clip(rgb, 0, 255)
     small = np.asarray(Image.fromarray(rgb.astype("uint8")).resize(size, Image.LANCZOS), float)
     for accent, p in ACCENTS.items():
         os.makedirs(OUT + accent, exist_ok=True)
         img = small if p is None else turn(small, p)
-        Image.fromarray(np.clip(img, 0, 255).astype("uint8")).save(f"{OUT}{accent}/{name}.webp", quality=q, method=6)
+        Image.fromarray(np.clip(img, 0, 255).astype("uint8")).save(f"{OUT}{accent}/{name}.{kind}", quality=q, **({"method": 6} if kind == "webp" else {"subsampling": "4:4:4", "speed": 4}))
 
 
 def lit(z, k, light=(-0.5, -0.65, 0.6)):
@@ -147,7 +147,7 @@ def lit(z, k, light=(-0.5, -0.65, 0.6)):
     return np.clip(d, 0, 1), s
 
 
-def paper(name, f, levels, colors, size, lip="#ffffff", lip_k=0.5, depth=1.0, grain=2.0, q=86):
+def paper(name, f, levels, colors, size, lip="#ffffff", lip_k=0.5, depth=1.0, grain=2.0, q=86, line=1.0, kind="webp"):
     """Sheets of card cut along level lines of f, lying on each other."""
     h, w = f.shape
     img = np.ones((h, w, 3)) * col(colors[0])
@@ -156,7 +156,7 @@ def paper(name, f, levels, colors, size, lip="#ffffff", lip_k=0.5, depth=1.0, gr
     g = np.hypot(gx, gy) + 1e-6
     for i, t in enumerate(levels):
         m = np.clip((f - t) / g + 0.5, 0, 1)
-        sh = np.clip(fft_blur(np.roll(m, (int(10 * depth), int(5 * depth)), (0, 1)), 16 * depth), 0, 1)
+        sh = np.clip(fft_blur(np.pad(m, ((int(10 * depth), 0), (int(5 * depth), 0)), mode="edge")[:h, :w], 16 * depth), 0, 1)
         near = np.clip(fft_blur(m, 4 * depth), 0, 1)
         img *= 1 - 0.5 * sh[..., None]
         img *= 1 - 0.28 * near[..., None]
@@ -165,86 +165,103 @@ def paper(name, f, levels, colors, size, lip="#ffffff", lip_k=0.5, depth=1.0, gr
         inner = np.clip(fft_blur(m, 60 * depth), 0, 1)
         sheet = c * (1.1 - 0.26 * inner)[..., None]
         d = (f - t) / g
-        edge = np.exp(-(((d - 2.6) / 1.5) ** 2)) * np.clip(0.45 + 0.75 * (gx * 0.5 + gy * 0.85) / g, 0.05, 1)
+        edge = np.exp(-(((d / line - 2.6) / 1.5) ** 2)) * np.clip(0.45 + 0.75 * (gx * 0.5 + gy * 0.85) / g, 0.05, 1)
         sheet = sheet + (col(lip) - sheet) * (edge * lip_k)[..., None]
         img = img * (1 - m[..., None]) + sheet * m[..., None]
     img += np.random.default_rng(1).normal(0, grain, (h, w, 1))
-    save(name, img, size, q)
+    save(name, img, size, q, kind)
 
 
-W, H = 2400, 720
-SIZE = (1600, 480)
+# The banners are up to 1480 px wide: the picture has twice that, so it stays sharp at any scaling of
+# Windows, and is drawn larger still. The text stands at the left and the 3D figure around x = 0.69:
+# the relief is dark there and never brighter than the points of the figure.
+W, H = 4800, 1440
+SIZE = (3200, 960)
+CX, CY = 0.69, 0.5
 x = np.linspace(0, 1, W)[None, :].repeat(H, 0)
 y = np.linspace(0, 1, H)[:, None].repeat(W, 1)
 
 
-def apps():  # cut paper: ink, green, brass
-    f = 2.5 * x + 0.9 * y + 0.36 * np.clip(x * 1.7, 0.12, 1) * noise(W, H, 120, 90, 11)
-    paper("apps", f, [1.75, 2.1, 2.5, 2.9], ["#0c1714", "#0a3d31", "#0b6a52", "#c9a45c", "#e6cf97"], SIZE, "#fff3cf", 0.6)
+def field(sx, sy, seed):
+    """Smooth noise: half the size is enough for it."""
+    n = Image.fromarray(noise(W // 2, H // 2, sx, sy, seed).astype("float32"))
+    return np.asarray(n.resize((W, H), Image.BICUBIC), float)
+
+
+def banner(name, f, levels, colors, lip, lip_k):
+    paper(name, f, levels, colors, SIZE, lip, lip_k, depth=2.0, grain=1.6, q=88, line=1.5, kind="avif")
+
+
+def apps():  # cut paper
+    f = 2.5 * x + 0.9 * y + 0.36 * np.clip(x * 1.7, 0.12, 1) * field(120, 90, 11)
+    banner("apps", f, [1.5, 1.9, 2.3, 2.75], ["#0a1411", "#0a231c", "#0a3529", "#0a4637", "#0b5946"], "#e9fff6", 0.5)
 
 
 def reports():  # strata
-    f = 1.9 * x + 1.35 * y + 0.26 * np.clip(x * 1.8, 0.15, 1) * noise(W, H, 240, 45, 23)
-    paper("reports", f, [1.45, 1.75, 2.05, 2.35, 2.65], ["#0b1815", "#0b2c25", "#0a4437", "#0b6450", "#178a6c", "#5cc4a2"], SIZE, "#d8fff0", 0.5)
+    f = 1.9 * x + 1.35 * y + 0.26 * np.clip(x * 1.8, 0.15, 1) * field(240, 45, 23)
+    banner("reports", f, [1.2, 1.5, 1.8, 2.1, 2.4, 2.7], ["#0a1512", "#0a201a", "#0a2d25", "#0a3b30", "#0b4a3b", "#0b5a47", "#12705a"], "#d8fff0", 0.45)
 
 
-def goals():  # terraces around one point
-    cx, cy = 0.79, 0.52
-    r = np.hypot((x - cx) * W / H, y - cy)
-    f = -r * 2.0 + 0.16 * noise(W, H, 90, 90, 8)
-    paper("goals", f, [-1.55, -1.2, -0.9, -0.6, -0.3], ["#0c1714", "#0b2f27", "#0a4b3c", "#0c7058", "#b98f45", "#f0dba6"], SIZE, "#fff3cf", 0.55)
+def goals():  # terraces around the target
+    r = np.hypot((x - CX) * W / H, y - CY)
+    f = -r * 2.0 + 0.16 * field(90, 90, 8)
+    banner("goals", f, [-2.3, -1.95, -1.6, -1.28, -0.98], ["#0a1411", "#0a1e19", "#0a2b23", "#0a3a2f", "#0b4a3c", "#0a3a2f"], "#e9fff6", 0.45)
 
 
-def folds(name, seed, k, warm, leather=False):
-    n = noise(W, H, 165, 120, seed)
-    wx = noise(W, H, 240, 170, seed + 1)
-    z = n + 0.5 * wx
-    q = np.sin(z * 3.1) * 0.5 + 0.5
-    z = fft_blur(q**1.6, 7) * 95 * k
-    if leather:
-        z = fft_blur(np.abs(np.sin(z * 0.011 + wx * 1.2)), 20) * 150 * k
-        g = noise(W, H, 1.6, 1.6, 4) * 0.28 + noise(W, H, 3.2, 3.2, 9) * 0.3
-        z = z + g
+def calendar():  # a hill in many thin sheets, like the weeks of a year
+    f = 1.5 * x + 0.5 * np.clip(x * 1.5 - 0.1, 0.06, 1) * field(150, 95, 58) + 0.25 * (1 - y)
+    n = 11
+    cs = [col("#0a1411") + (col("#0c5d49") - col("#0a1411")) * (i / n) ** 1.1 for i in range(n + 1)]
+    banner("calendar", f, list(np.linspace(0.75, 2.15, n)), ["#%02x%02x%02x" % tuple(int(v) for v in c) for c in cs], "#c9f5e4", 0.32)
+
+
+def folds(name, seed, k, warm):
+    n = field(165, 120, seed) + 0.5 * field(240, 170, seed + 1)
+    q = np.sin(n * 3.1) * 0.5 + 0.5
+    z = fft_blur(q**1.6, 14) * 190 * k
     d, s = lit(z, 0.55)
     base = ramp(d, [(0, "#020504"), (0.45, "#0a1512"), (0.75, "#16241f"), (1, "#3c4d47")])
-    img = base + (s ** (26 if not leather else 14))[..., None] * col(warm) * (0.5 if not leather else 0.36)
+    img = base + (s**26)[..., None] * col(warm) * 0.42
     fade = np.clip((x - 0.22) / 0.45, 0, 1) ** 1.4
     img = img * (0.35 + 0.65 * fade[..., None]) + col("#0b1512") * (0.45 * (1 - fade[..., None]))
-    save(name, img, SIZE)
+    img += np.random.default_rng(1).normal(0, 1.6, (H, W, 1))
+    save(name, img, SIZE, 88, "avif")
 
 
-def contour(name, seed, stops, bg):
-    """Elevation map seen at an angle."""
-    ww, hh = 900, 900
-    gx, gy = np.meshgrid(np.linspace(-1, 1, ww), np.linspace(-1, 1, hh))
-    r = np.hypot(gx * 0.85, gy)
-    ridge = 1 - np.abs(noise(ww, hh, 70, 70, seed)) * 0.75
-    rim = np.clip((1 - np.maximum(np.abs(gx), np.abs(gy))) / 0.35, 0, 1)
-    z = rim * np.clip(np.exp(-(r**2) * 3.0) * (0.45 + 0.75 * ridge) + 0.14 * noise(ww, hh, 45, 45, seed + 3) * np.exp(-(r**2) * 1.6), 0, None)
-    z = fft_blur(z, 3)
-    z /= z.max()
-    img = np.ones((H, W, 3)) * col(bg)
-    cx, cy, sx, sy, sz = W * 0.7, H * 0.63, W * 0.3, H * 0.36, H * 0.58
-    d, _ = lit(z * 300, 0.5)
-    c = ramp(z, stops) * (0.5 + 0.62 * d)[..., None]
-    lv = z * 17
-    gyy, gxx = np.gradient(lv)
-    line = np.clip(1.25 - np.abs(lv - np.round(lv)) / (np.hypot(gxx, gyy) + 1e-6), 0, 1)
-    c = c * (1 - 0.5 * line[..., None])
-    a = np.clip((z - 0.03) / 0.16, 0, 1)
-    a = np.maximum(a, line * np.clip((z - 0.012) / 0.03, 0, 1) * 0.55)
-    c = np.where(((z < 0.1) & (line > 0.2))[..., None], col(stops[1][1]) * 1.0, c)
-    # painter's order: back rows first, every row drawn as a thin curtain
-    X = (cx + gx * sx).astype(int)
-    for j in range(hh):
-        ys = cy + gy[j, 0] * sy - z[j] * sz
-        for o in range(0, 5):
-            yy = np.clip((ys + o).astype(int), 0, H - 1)
-            for e in (0, 1):
-                xx = np.clip(X[j] + e, 0, W - 1)
-                al = a[j][:, None]
-                img[yy, xx] = img[yy, xx] * (1 - al) + c[j] * al
-    save(name, img, SIZE, 88)
+def music():  # grooves of a record, the light lies across them
+    dx, dy = (x - CX) * W, (y - CY) * H
+    r, a = np.hypot(dx, dy), np.arctan2(dy, dx)
+    track = 0.5 + 0.5 * np.sin(r * 2 * np.pi / 17)
+    loud = 0.55 + 0.45 * np.sin(r / 97.0) * np.sin(r / 41.0 + 1)
+    gap = np.exp(-(((r % 430) - 215) / 9) ** 2)
+    sheen = sum(w * np.abs(np.cos(a - t)) ** p for w, t, p in ((1.0, -0.62, 26), (0.5, -0.28, 60), (0.45, 0.95, 22)))
+    img = np.ones((H, W, 3)) * col("#08110e")
+    img += (0.1 + 0.22 * track * loud)[..., None] * col("#0f4434")
+    img += (sheen * (0.25 + 0.75 * track * loud))[..., None] * col("#2f7f66") * 0.75
+    img += (gap * (0.12 + sheen))[..., None] * col("#8fe0c4") * 0.35
+    label = np.clip((r - 330) / 3 + 0.5, 0, 1)[..., None]
+    img = img * label + col("#0a2b22") * (1 - label)
+    fade = np.clip((x - 0.2) / 0.4, 0, 1) ** 1.3
+    img = img * fade[..., None] + col("#0a1411") * (1 - fade[..., None])
+    img += np.random.default_rng(1).normal(0, 1.4, (H, W, 1))
+    save("music", img, SIZE, 88, "avif")
+
+
+def sites():  # engraved map: level lines only, every fifth is strong
+    h = field(170, 120, 12) + 0.35 * field(80, 60, 13)
+    d, _ = lit(h * 60, 0.6)
+    img = ramp(d, [(0, "#050c0b"), (0.6, "#0a1c19"), (1, "#124238")])
+    lv = h * 6.5
+    gy, gx = np.gradient(lv)
+    px = np.abs(lv - np.round(lv)) / (np.hypot(gx, gy) + 1e-6)
+    strong = np.round(lv) % 5 == 0
+    line = np.clip(np.where(strong, 2.6, 1.7) - px, 0, 1) * np.where(strong, 0.85, 0.4)
+    glow = np.exp(-((px / 16) ** 2)) * np.where(strong, 0.2, 0.05)
+    img += (line + glow)[..., None] * col("#3f9f86") * 0.8
+    fade = np.clip((x - 0.2) / 0.42, 0, 1) ** 1.2
+    img = img * fade[..., None] + col("#0a1411") * (1 - fade[..., None])
+    img += np.random.default_rng(1).normal(0, 1.4, (H, W, 1))
+    save("sites", img, SIZE, 88, "avif")
 
 
 def contours():
@@ -269,15 +286,26 @@ def button():
     save("button", img, (700, 140), 84)
 
 
+def done():
+    """The strip of a finished game: up to 1480 px wide and about 80 high, so it has its own size
+    and stays sharp on a scaled screen. Calm and dark at the left, where the text is."""
+    w, h = 4440, 360
+    gx, gy = np.meshgrid(np.linspace(0, 1, w), np.linspace(0, 1, h))
+    rise = 1.36 * np.exp(-(((gx - 0.8) / 0.36) ** 2))
+    f = rise + 0.22 * (gy - 0.5) + 0.2 * np.clip(gx * 3, 0.25, 1) * noise(w, h, 150, 95, 64)
+    paper("done", f, [0.3, 0.6, 0.9, 1.36, 1.6], ["#00382b", "#004a38", "#005a44", "#0b7a5d", "#c9a45c", "#ecd9a6"], (2960, 240), "#eafff6", 0.6, depth=0.8, grain=1.2, q=90)
+
+
 if __name__ == "__main__":
     apps()
     reports()
     goals()
     folds("games", 41, 1.0, "#7fe8c6")
-    folds("music", 57, 1.0, "#e8c98a", leather=True)
-    contour("sites", 12, [(0, "#0c2a2e"), (0.12, "#12606a"), (0.4, "#1da08a"), (0.65, "#8fd6a0"), (1, "#f4e7ae")], "#0a1a1c")
-    contour("calendar", 58, [(0, "#0b2a22"), (0.12, "#0e5a47"), (0.45, "#17926f"), (0.75, "#7bdcb8"), (1, "#e9fff6")], "#0a1714")
+    music()
+    sites()
+    calendar()
     folds("overview", 77, 0.45, "#2f7f68")
     contours()
     button()
+    done()
     tokens()

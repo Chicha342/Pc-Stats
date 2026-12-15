@@ -5,7 +5,7 @@ import { useSetCompleted } from "../hooks/useData";
 import { formatDuration } from "../lib/format";
 
 /**
- * Big "Прошёл" button on a game's page: pressing it unrolls the green relief
+ * Big "Прошёл" button on a game's page: pressing it unrolls the relief of the profile
  * over the block, and it then says when and in how many hours the game was finished.
  */
 export function GameCompleted({ id, completedAt, playMs, allTimeMs }: { id: number; completedAt: number | null; playMs: number | null; allTimeMs: number }) {
@@ -39,7 +39,7 @@ export function GameCompleted({ id, completedAt, playMs, allTimeMs }: { id: numb
   }
   return (
     <div className="plate relative flex min-h-20 w-full items-center gap-5 overflow-hidden !py-4 text-white">
-      <span aria-hidden className={`btn-liquid absolute inset-0 ${pour ? "unroll" : ""}`} />
+      <span aria-hidden className={`done-art absolute inset-0 ${pour ? "unroll" : ""}`} />
       <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-[var(--logo-4)] text-[#0d1f1a]">
         <Trophy size={24} strokeWidth={1.8} />
       </span>
@@ -47,7 +47,7 @@ export function GameCompleted({ id, completedAt, playMs, allTimeMs }: { id: numb
         <div className="t-value">{t("detail.completed")}</div>
         <div className="truncate text-[14px]">{playMs ? t("detail.completedOn", { date, time: formatDuration(playMs) }) : t("detail.completedOnNoTime", { date })}</div>
       </div>
-      <button type="button" disabled={set.isPending} onClick={() => set.mutate(false)} className="btn relative !bg-black/30 !text-white hover:!bg-black/50">
+      <button type="button" disabled={set.isPending} onClick={() => set.mutate(false)} className="btn relative !bg-black/60 !text-white hover:!bg-black/75">
         <RotateCcw size={15} /> {t("detail.completedUndo")}
       </button>
     </div>

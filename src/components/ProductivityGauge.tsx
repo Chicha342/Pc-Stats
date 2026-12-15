@@ -7,6 +7,8 @@ import type { Productivity } from "../lib/api";
 
 /** Where the verdict changes. */
 const MARKS = [0, 45, 65, 100];
+const VERDICTS = ["low", "mid", "high"];
+const ZONES = ["var(--over)", "var(--near)", "var(--liquid)"];
 
 export function scoreColor(s: number | null) {
   if (s == null) return "var(--ink-3)";
@@ -15,7 +17,7 @@ export function scoreColor(s: number | null) {
   return "var(--over)";
 }
 
-/** Score 0–100 on a lying graduated cylinder, what it is made of, and the last two weeks. */
+/** Score 0–100 as a needle over three zones, what it is made of, and the last two weeks. */
 export function ProductivityGauge({ data, className = "" }: { data: Productivity | undefined; className?: string }) {
   const { t, i18n } = useTranslation();
   const rise = useRise();
@@ -47,13 +49,16 @@ export function ProductivityGauge({ data, className = "" }: { data: Productivity
             {t("empty.productivity", { v: formatDuration(total) })}
           </p>
         )}
-        <div className="track mt-4 h-4">
-          {s !== null && <div className="fill" style={{ width: `${s}%`, background: scoreColor(s) }} />}
-          {MARKS.slice(1, 3).map((m) => (
-            <span key={m} className="absolute inset-y-0 w-px bg-ink-2" style={{ left: `${m}%` }} />
-          ))}
+        {/* three zones in their own colours, the needle stands at the score */}
+        <div aria-hidden className="relative mt-5">
+          <div className="seg-bar flex h-3.5 gap-[3px]">
+            {ZONES.map((color, i) => (
+              <div key={i} className="zone tone" data-on={s !== null && verdict === VERDICTS[i] ? "" : undefined} style={{ flex: `${MARKS[i + 1] - MARKS[i]} 0 0px`, "--c": color } as React.CSSProperties} />
+            ))}
+          </div>
+          {s !== null && <span className="absolute -inset-y-1.5 w-1 -translate-x-1/2 rounded-[2px] bg-ink ring-3 ring-plate" style={{ left: `clamp(2px, ${s}%, calc(100% - 2px))` }} />}
         </div>
-        <div aria-hidden className="t-note mt-1.5 flex">
+        <div aria-hidden className="t-note mt-2.5 flex">
           {(["zoneLow", "zoneMid", "zoneHigh"] as const).map((z, i) => (
             <span key={z} className="shrink-0 truncate pr-2" style={{ width: `${MARKS[i + 1] - MARKS[i]}%` }}>
               {t(`productivity.${z}`)}
@@ -62,8 +67,8 @@ export function ProductivityGauge({ data, className = "" }: { data: Productivity
         </div>
 
         {total > 0 && (
-          <div aria-hidden className="mt-5 flex h-2.5 gap-[2px] overflow-hidden rounded-[5px]">
-            {parts.map((p) => p.ms > 0 && <div key={p.key} style={{ flex: `${p.ms} 0 0px`, background: p.color }} />)}
+          <div aria-hidden className="seg-bar mt-6 flex h-5 gap-[3px]">
+            {parts.map((p) => p.ms > 0 && <div key={p.key} className="seg tone min-w-[5px]" style={{ flex: `${p.ms} 0 0px`, "--c": p.color } as React.CSSProperties} />)}
           </div>
         )}
         <ul className="mt-2.5 flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-ink-2">
@@ -85,8 +90,8 @@ export function ProductivityGauge({ data, className = "" }: { data: Productivity
                 <div className="flex flex-1 flex-col justify-end">
                   {d.score !== null && days.length <= 14 && <span className="t-num mb-1 text-center text-[12px] font-semibold text-ink-2">{d.score}</span>}
                   <div
-                    className="w-full rounded-t-[4px]"
-                    style={d.score === null ? { height: 3, background: "var(--etch)" } : { height: `${Math.max(8, d.score)}%`, background: scoreColor(d.score) }}
+                    className="tone riser w-full"
+                    style={(d.score === null ? { height: 3, background: "var(--etch)", boxShadow: "none" } : { height: `${Math.max(8, d.score)}%`, "--c": scoreColor(d.score) }) as React.CSSProperties}
                   />
                 </div>
                 <span aria-hidden className="t-scale mt-1.5 text-center">

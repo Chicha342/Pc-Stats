@@ -6,6 +6,7 @@ import { PERIODS, parseDay, rangeFor, type Period } from "../lib/period";
 import { useUi } from "../store/ui";
 import type { DayPoint } from "../lib/api";
 import { DayChart } from "./Chart";
+import { Figure, FIGURE_PLACE } from "./Figure";
 import type { Art } from "./Page";
 import { Dur, Facts, type FactList } from "./Reading";
 
@@ -141,6 +142,7 @@ export function EmptyState({ art, title, text, actions, children }: { art: Art; 
       <PausedBanner />
       <section className="plate min-w-0 !p-0">
         <div className="banner dark" style={{ backgroundImage: `var(--art-${art})` }}>
+          {art !== "overview" && <Figure name={art} className={FIGURE_PLACE} />}
           <div className="relative mt-auto max-w-[min(560px,56%)]">
             <h2 className="t-name">{title}</h2>
             <p className="mt-2.5 text-[15px] text-ink-2">{text}</p>

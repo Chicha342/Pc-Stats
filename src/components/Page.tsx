@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { isTauri } from "../lib/tauri";
+import { Figure, FIGURE_PLACE } from "./Figure";
 import { ScreenTitle } from "./Shell";
 import { Facts, type FactList } from "./Reading";
 
@@ -59,12 +60,12 @@ export function Banner({
   label?: string;
   reading?: React.ReactNode;
   note?: React.ReactNode;
-  /** Live figure at the right, over the relief. */
+  /** Takes the place of the figure of the section at the right, over the relief. */
   figure?: React.ReactNode;
 }) {
   return (
     <div className="banner dark" style={{ backgroundImage: `var(--art-${art})` }}>
-      {figure}
+      {figure ?? (art !== "overview" && <Figure name={art} className={FIGURE_PLACE} />)}
       <div className="relative flex min-w-0 flex-1 flex-col">
         {lead}
         {reading !== undefined && (

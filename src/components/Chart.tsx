@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { durationTicks, formatDuration, formatShort } from "../lib/format";
 import { dayKey, parseDay } from "../lib/period";
@@ -7,7 +7,7 @@ import type { DayPoint } from "../lib/api";
 export interface Column {
   key: string | number;
   ms: number;
-  /** The same hour or day of the previous period, drawn pale next to it. */
+  /** The same hour of the previous day, drawn as a wider pale column behind. */
   prev?: number;
   /** Text under the column, empty when the tick is skipped. */
   tick: string;
@@ -53,13 +53,19 @@ function column(x: number, w: number, h: number, H: number, radius: number) {
   return `M${f(x)} ${H}V${f(H - h + r)}q0 ${f(-r)} ${f(r)} ${f(-r)}h${f(w - 2 * r)}q${f(r)} 0 ${f(r)} ${f(r)}V${H}z`;
 }
 
+/** The round edge on top of a column: a sheet of card catches the light there. */
+function lip(x: number, w: number, h: number, H: number, radius: number) {
+  const r = Math.min(radius, w / 2, h);
+  const f = (n: number) => Math.round(n * 100) / 100;
+  return `M${f(x + 1)} ${f(H - h + r)}q0 ${f(1 - r)} ${f(r - 1)} ${f(1 - r)}h${f(w - 2 * r)}q${f(r - 1)} 0 ${f(r - 1)} ${f(r - 1)}`;
+}
+
 interface Geometry {
   data: Column[];
   width: number;
   height: number;
   top: number;
   ticks: number[];
-  color?: string;
   current?: number;
   anchor?: "start";
   /** Dashed line across the columns. */
@@ -69,24 +75,24 @@ interface Geometry {
 const geometry = (n: number, width: number, pairs: boolean) => {
   const col = width / n;
   const dense = n > DENSE;
-  const gap = dense ? (col > 3 ? 1 : 0) : Math.min(16, Math.max(2, col * 0.26));
-  const w = dense ? col - gap : Math.min(56, col - gap);
-  return { col, dense, w, bar: pairs ? (w - 2) / 2 : w };
+  // the columns of the previous day look out from behind on both sides
+  const gap = dense ? (col > 3 ? 1 : 0) : pairs ? col * 0.5 : Math.min(18, Math.max(2, col * 0.26));
+  const w = dense ? col - gap : Math.min(64, col - gap);
+  return { col, w, back: Math.min(w * 1.64, col - 3), r: dense ? 0 : Math.min(7, w / 3) };
 };
 
 /**
  * Everything that does not depend on the pointer. All columns are one shape, so a year
  * costs the browser the same as a week, and the entrance is one transform.
  */
-const Plot = memo(function Plot({ data, width, height, top, ticks, color, current, anchor, average }: Geometry) {
+const Plot = memo(function Plot({ data, width, height, top, ticks, current, anchor, average }: Geometry) {
+  const id = useId();
   const n = data.length;
   const pairs = data.some((d) => d.prev !== undefined);
-  const { col, dense, w, bar } = geometry(n, width, pairs);
+  const { col, w, back, r } = geometry(n, width, pairs);
   const y = (ms: number) => (ms / top) * height;
-  const r = dense ? 0 : 5;
-  const left = (i: number) => i * col + (col - w) / 2;
-  const now = data.map((d, i) => (d.ms > 0 ? column(left(i) + (pairs ? bar + 2 : 0), bar, Math.max(dense ? 1 : 3, y(d.ms)), height, r) : "")).join("");
-  const before = pairs ? data.map((d, i) => (d.prev ? column(left(i), bar, Math.max(2, y(d.prev)), height, r) : "")).join("") : "";
+  const draw = (shape: typeof column) => data.map((d, i) => (d.ms > 0 ? shape(i * col + (col - w) / 2, w, Math.max(r ? 3 : 1, y(d.ms)), height, r) : "")).join("");
+  const before = (shape: typeof column) => data.map((d, i) => (d.prev ? shape(i * col + (col - back) / 2, back, Math.max(3, y(d.prev)), height, r) : "")).join("");
   return (
     <>
       {ticks.map((v) => (
@@ -95,22 +101,44 @@ const Plot = memo(function Plot({ data, width, height, top, ticks, color, curren
         </span>
       ))}
       {/* a new range grows again, a live update only changes the shape */}
-      <svg key={`${n}-${data[0]?.key}`} aria-hidden width={width} height={height} className="grow absolute inset-0">
-        {before && <path d={before} className="fill-ink-3" fillOpacity={0.3} />}
-        <path d={now} className="chart-now" style={{ fill: color ?? "var(--liquid)" }} />
+      <svg key={`${n}-${data[0]?.key}`} aria-hidden width={width} height={height} className="grow absolute inset-0 overflow-visible">
+        {/* one scale of tone for all columns: the higher, the stronger, like heights on a map */}
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={height} x2={0} y2={0}>
+          <stop offset="0" style={{ stopColor: "var(--tone-lo)" }} />
+          <stop offset="0.75" style={{ stopColor: "var(--tone)" }} />
+        </linearGradient>
+        {pairs && (
+          <>
+            <path d={before(column)} className="fill-ink-3" fillOpacity={0.22} />
+            <path d={before(lip)} className="fill-none stroke-ink-3" strokeOpacity={0.6} strokeWidth={1.5} strokeLinecap="round" />
+          </>
+        )}
+        <g className="columns">
+          <path d={draw(column)} fill={`url(#${id})`} />
+          {r > 1 && <path d={draw(lip)} fill="none" strokeWidth={2} strokeLinecap="round" style={{ stroke: "var(--tone-lip)" }} />}
+        </g>
       </svg>
-      {!!average && <span aria-hidden className="absolute inset-x-0 border-t-2 border-dashed border-ink-2/70" style={{ bottom: y(average) - 1 }} />}
+      {!!average && (
+        <svg aria-hidden width={width} height={2} className="absolute left-0 overflow-visible" style={{ bottom: y(average) - 1 }}>
+          <line x2={width} y1={1} y2={1} className="stroke-ink" strokeOpacity={0.75} strokeWidth={1.5} strokeDasharray="1 6" strokeLinecap="round" />
+        </svg>
+      )}
       {/* few columns: every one carries its value, nothing has to be looked up */}
-      {(n <= 8 && !pairs ? data.flatMap((d, i) => (d.ms > 0 ? [i] : [])) : notable(data, col)).map((i) => (
-        <span
-          key={i}
-          aria-hidden
-          className="t-num absolute -translate-x-1/2 rounded-[5px] bg-plate/85 px-1 py-0.5 text-[13px] leading-none font-semibold whitespace-nowrap text-ink"
-          style={{ left: (i + 0.5) * col, bottom: Math.max(y(data[i].ms), y(data[i].prev ?? 0)) + 5 }}
-        >
-          {formatShort(data[i].ms)}
-        </span>
-      ))}
+      {(n <= 8 && !pairs ? data.flatMap((d, i) => (d.ms > 0 ? [i] : [])) : notable(data, col)).map((i) => {
+        const at = Math.max(y(data[i].ms), y(data[i].prev ?? 0)) + 6;
+        // a figure never stands on the line of the average: it moves right above it
+        const line = average ? y(average) : -100;
+        return (
+          <span
+            key={i}
+            aria-hidden
+            className="t-num absolute -translate-x-1/2 rounded-[5px] bg-plate px-1 py-0.5 text-[14px] leading-none font-semibold whitespace-nowrap text-ink"
+            style={{ left: Math.min(Math.max((i + 0.5) * col, 22), width - 22), bottom: line > at - 4 && line < at + 20 ? line + 5 : at }}
+          >
+            {formatShort(data[i].ms)}
+          </span>
+        );
+      })}
       <div aria-hidden className="absolute inset-x-0 top-full mt-2.5 h-3.5">
         {data.map(
           (d, i) =>
@@ -128,6 +156,20 @@ const Plot = memo(function Plot({ data, width, height, top, ticks, color, curren
     </>
   );
 });
+
+/** The column under the pointer in full colour, the others step back. */
+function Picked({ data, at, width, height, top }: { data: Column[]; at: number; width: number; height: number; top: number }) {
+  const { col, w, r } = geometry(data.length, width, data.some((d) => d.prev !== undefined));
+  const { ms } = data[at];
+  if (!ms) return null;
+  const shape = [at * col + (col - w) / 2, w, Math.max(r ? 3 : 1, (ms / top) * height), height, r] as const;
+  return (
+    <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
+      <path d={column(...shape)} style={{ fill: "var(--tone)" }} />
+      {r > 1 && <path d={lip(...shape)} fill="none" strokeWidth={2} strokeLinecap="round" style={{ stroke: "var(--tone-lip)" }} />}
+    </svg>
+  );
+}
 
 /** Time per hour or day. Reading a value needs no aiming: the whole column reacts. */
 export function BarChart({
@@ -205,11 +247,13 @@ export function BarChart({
         onBlur={() => setAt(null)}
         onPointerMove={move}
         onPointerLeave={() => setAt(null)}
-        className={`rounded-[4px] ${fill ? "absolute inset-y-0 right-0 mt-6 mb-7" : "relative"}`}
-        style={fill ? { left: SCALE } : { height }}
+        data-picked={hover && hover.ms > 0 ? "" : undefined}
+        className={`tone plot rounded-[4px] ${fill ? "absolute inset-y-0 right-0 mt-6 mb-7" : "relative"}`}
+        style={{ ...(fill ? { left: SCALE } : { height }), ["--c" as string]: color }}
       >
-        {hover && <span className="absolute rounded-[6px] bg-etch-soft" style={{ left: x - Math.max(col, 6) / 2, width: Math.max(col, 6), top: -6, bottom: 0 }} />}
-        {width > 0 && n > 0 && <Plot {...{ data, width, height, top, ticks, color, current, anchor, average }} />}
+        {hover && <span className="absolute rounded-t-[8px] bg-linear-to-t from-etch-soft to-transparent" style={{ left: x - Math.max(col, 6) / 2, width: Math.max(col, 6), top: -6, bottom: 0 }} />}
+        {width > 0 && n > 0 && <Plot {...{ data, width, height, top, ticks, current, anchor, average }} />}
+        {hover && width > 0 && <Picked {...{ data, at: at!, width, height, top }} />}
         {hover && (
           <div className="tip !absolute -translate-x-1/2" style={{ left: Math.min(Math.max(x, 60), Math.max(60, width - 90)), bottom: height + 10 }}>
             <div className="whitespace-nowrap text-ink-2">{hover.title}</div>
@@ -232,7 +276,7 @@ export function BarChart({
 
 const hh = (h: number) => String(h).padStart(2, "0");
 
-/** 24 hours of a day, optionally next to yesterday's. */
+/** 24 hours of a day, optionally in front of yesterday's. */
 export function HourChart({ hours, yesterday, current, label, ...rest }: { hours: number[]; yesterday?: number[]; current?: number; label: string; color?: string; height?: number; fill?: boolean }) {
   const { t } = useTranslation();
   const data = useMemo(
@@ -280,7 +324,7 @@ export function DayChart({ data, label, ...rest }: { data: DayPoint[]; label: st
       <ChartHead title={label} hint={t("chart.perDay")}>
         {average && (
           <span className="flex items-center gap-2">
-            <span aria-hidden className="w-5 border-t-2 border-dashed border-ink-2/70" /> {t("chart.average")} <b className="t-num font-semibold text-ink">{formatDuration(average)}</b>
+            <span aria-hidden className="w-5 border-t-2 border-dotted border-ink-2" /> {t("chart.average")} <b className="t-num font-semibold text-ink">{formatDuration(average)}</b>
           </span>
         )}
       </ChartHead>
