@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 import { RefreshCw, Copy, Check, FolderOpen, Eye, EyeOff, ImagePlus, X, Download, ExternalLink } from "lucide-react";
 import { Hero } from "../components/Page";
 import { Chapter, Row } from "../components/SettingsParts";
+import { LegacySwitch } from "../components/LegacySwitch";
 import { Segmented } from "../components/Segmented";
 import { Toggle } from "../components/Toggle";
 import { ACCENTS, useUi, type Lang, type ThemeMode } from "../store/ui";
@@ -412,6 +413,7 @@ export default function Settings() {
   return (
     <div className="stack">
       <Hero title={t("nav.settings")} subtitle={t("pages.settings")} />
+      <LegacySwitch />
       <Chapter title={t("settings.appearance")}>
         <Row label={t("settings.theme")}>
           <Segmented<ThemeMode>

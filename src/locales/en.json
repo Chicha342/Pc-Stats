@@ -570,6 +570,12 @@
     "restarting": "Restarting…",
     "updateFailed": "Failed, click to retry"
   },
+  "design": {
+    "toLegacy": "Return to the legacy design",
+    "toLegacyHint": "The previous interface from version 1.0.6. Your statistics, goals and settings stay in place, and you can turn the new design back on at any time.",
+    "toCurrent": "Turn on the new design",
+    "toCurrentHint": "The interface of version 1.1 with the menu at the bottom and colour profiles. Your statistics and settings stay in place."
+  },
   "empty": {
     "how": "How data gets here",
     "done": "Done",
