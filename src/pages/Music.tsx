@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Pause } from "lucide-react";
 import { Cover } from "../components/Cover";
 import { LedgerBar } from "../components/Ledger";
-import { ArtistLink, TrackLedger, artistPath } from "../components/MusicParts";
+import { ArtistLink, TrackTable, artistPath } from "../components/MusicParts";
 import { MusicEmpty } from "../components/EmptyScreens";
 import { Hero, Section } from "../components/Page";
 import { PeriodPicker } from "../components/PeriodPicker";
@@ -96,7 +96,6 @@ export default function Music() {
                 ]}
           >
             <div>
-              <p className="t-chart">{t("music.byDay")}</p>
               <DayChart label={t("music.byDay")} data={data?.daily ?? []} />
             </div>
           </Hero>
@@ -147,7 +146,7 @@ export default function Music() {
 
           {data && (
             <Section title={t("music.topTracks")}>
-              <TrackLedger tracks={data.tracks} note={(tr) => <ArtistLink name={tr.artist} />} />
+              <TrackTable label={t("music.topTracks")} total={data.totalMs} tracks={data.tracks} note={(tr) => <ArtistLink name={tr.artist} />} />
             </Section>
           )}
 

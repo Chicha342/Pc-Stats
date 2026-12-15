@@ -17,11 +17,12 @@ interface UiState {
   period: Period;
   /** Custom background picture version (pick time), null = colour blobs. */
   bgVersion: number | null;
-  /** Blur of the background picture, px. */
+  /** Blur of the background picture, px: in the legacy design, and in the current one, where sheets are opaque and the picture stays sharp. */
   bgBlur: number;
+  bgSoft: number;
   /** Darkening (dark theme) or lightening (light theme) over the picture, 0..1. */
   bgDim: number;
-  setBackground: (v: Partial<Pick<UiState, "bgVersion" | "bgBlur" | "bgDim">>) => void;
+  setBackground: (v: Partial<Pick<UiState, "bgVersion" | "bgBlur" | "bgSoft" | "bgDim">>) => void;
   setPeriod: (p: Period) => void;
   setTheme: (t: ThemeMode) => void;
   setAccent: (a: Accent) => void;
@@ -42,6 +43,7 @@ export const useUi = create<UiState>()(
       period: "week",
       bgVersion: null,
       bgBlur: 24,
+      bgSoft: 0,
       bgDim: 0.35,
       setBackground: (v) => set(v),
       setPeriod: (period) => set({ period }),

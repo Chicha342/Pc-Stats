@@ -247,17 +247,16 @@ def contour(name, seed, stops, bg):
     save(name, img, SIZE, 88)
 
 
-def ground(name, seed, base, dark):
-    """Quiet folds under the whole window."""
-    w, h = 1600, 1000
-    z = noise(w, h, 130, 110, seed) + 0.6 * noise(w, h, 220, 190, seed + 1)
-    z = fft_blur((np.sin(z * 3.4) * 0.5 + 0.5) ** 1.5, 5)
-    d, s = lit(z * 46, 0.5)
-    d = (d - np.median(d))
-    b = col(base)
-    img = b + d[..., None] * (64 if dark else 60) + (s**30)[..., None] * (col("#9fd8c4") * 0.07 if dark else 4)
-    img += np.random.default_rng(2).normal(0, 0.8, (h, w, 1))
-    save(name, img, (1600, 1000), 80)
+def contours():
+    """Level lines under the whole window, from scripts/art/contours.jpg. Only their density is kept,
+    as alpha: the page colours them, so one file serves every theme and profile."""
+    img = Image.open("scripts/art/contours.jpg").convert("L").resize((2560, 1440), Image.BICUBIC)
+    a = np.clip((fft_blur(np.asarray(img, float), 1.0) - 14) / 226, 0, 1)
+    # darker midtones: the line gets thinner and firmer, the glow around it stays
+    a = a**1.35
+    out = np.zeros((*a.shape, 4), "uint8")
+    out[..., 3] = np.round(a * 255)
+    Image.fromarray(out).save("src/assets/relief/contours.webp", quality=60, alpha_quality=80, method=6)
 
 
 def button():
@@ -279,7 +278,6 @@ if __name__ == "__main__":
     contour("sites", 12, [(0, "#0c2a2e"), (0.12, "#12606a"), (0.4, "#1da08a"), (0.65, "#8fd6a0"), (1, "#f4e7ae")], "#0a1a1c")
     contour("calendar", 58, [(0, "#0b2a22"), (0.12, "#0e5a47"), (0.45, "#17926f"), (0.75, "#7bdcb8"), (1, "#e9fff6")], "#0a1714")
     folds("overview", 77, 0.45, "#2f7f68")
-    ground("ground-dark", 90, "#121917", True)
-    ground("ground-light", 90, "#e6ebe9", False)
+    contours()
     button()
     tokens()

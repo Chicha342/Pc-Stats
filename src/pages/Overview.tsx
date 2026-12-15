@@ -10,11 +10,11 @@ import { Split } from "../components/Split";
 import { Leader, NoFigure } from "../components/Leader";
 import { TrackingGuide } from "../components/EmptyScreens";
 import { EmptyNote, PausedBanner } from "../components/EmptyState";
-import { Ledger, LedgerCells } from "../components/Ledger";
+import { DataTable, MainCell, NameCell, RankCell, ShareCell } from "../components/DataTable";
 import { Hero, LiveMark, Section } from "../components/Page";
 import { ProductivityGauge } from "../components/ProductivityGauge";
 import { Dur, Reading, type FactList } from "../components/Reading";
-import { HourChart } from "../components/Chart";
+import { ChartHead, HourChart } from "../components/Chart";
 import { useGoals, useOverview, useExtensionStatus, useProductivity, useSettings } from "../hooks/useData";
 import { useUi } from "../store/ui";
 import { dayKey, rangeFor } from "../lib/period";
@@ -39,9 +39,9 @@ function useDayFacts(data: OverviewData | undefined, extra: boolean): FactList {
   const shaped = data.totalMs > 0;
   const peak = data.byHour.indexOf(Math.max(...data.byHour));
   return [
-    shaped && active.length > 0 && { label: t("overview.firstActivity"), value: hh(active[0][1]) },
-    shaped && { label: t("overview.peakHour"), value: hh(peak) },
-    shaped && { label: t("overview.activeHours"), value: active.length },
+    shaped && active.length > 0 && { label: t("facts.first"), value: hh(active[0][1]) },
+    shaped && { label: t("facts.peak"), value: hh(peak) },
+    shaped && { label: t("facts.active"), value: active.length },
     { label: t("overview.afk"), value: <Dur ms={data.afkMs} />, title: t("overview.afkHint") },
     extra && { label: t("overview.unlocks"), value: data.unlocks },
   ];
@@ -98,25 +98,29 @@ function TopApps({ data }: { data: OverviewData }) {
       {data.topApps.length === 0 ? (
         <EmptyNote className="flex-1" title={t("empty.overview.title")} text={t("empty.overview.text")} />
       ) : (
-        <Ledger>
-          {data.topApps.map((a, i) => (
-            <li key={a.id}>
-              <Link to={`/apps/${a.id}`} className="ledger-row">
-                <LedgerCells
-                  rank={i + 1}
-                  icon={<AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={32} />}
-                  name={a.name}
-                  marks={a.id === data.liveAppId && <LiveMark />}
-                  ms={a.ms}
-                  max={max}
-                  color={a.color}
-                  index={i}
-                  value={<Dur ms={a.ms} />}
-                />
-              </Link>
-            </li>
-          ))}
-        </Ledger>
+        <DataTable
+          label={t("overview.topApps")}
+          columns={[
+            { label: "№", width: "20px" },
+            { label: t("table.app"), width: "minmax(0,1.2fr)" },
+            { label: t("table.share"), width: "minmax(0,1fr)" },
+            { label: t("table.time"), width: "100px", right: true },
+          ]}
+          rows={data.topApps.map((a, i) => ({
+            key: a.id,
+            cells: [
+              <RankCell n={i + 1} />,
+              <NameCell
+                to={`/apps/${a.id}`}
+                icon={<AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={30} />}
+                name={a.name}
+                marks={a.id === data.liveAppId && <LiveMark />}
+              />,
+              <ShareCell ms={a.ms} max={max} total={data.totalMs} color={a.color} index={i} />,
+              <MainCell>{formatDuration(a.ms)}</MainCell>,
+            ],
+          }))}
+        />
       )}
     </Section>
   );
@@ -194,15 +198,14 @@ export default function Overview() {
       >
         {!first && (
           <>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <p className="t-chart mr-auto">{t("overview.byHour")}</p>
-              <span className="flex items-center gap-2 text-[13px] text-ink-2">
+            <ChartHead title={t("overview.byHour")} hint={t("chart.perHour")}>
+              <span className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-[4px] bg-liquid" /> {t("overview.today")}
               </span>
-              <span className="flex items-center gap-2 text-[13px] text-ink-2">
+              <span className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-[4px] bg-ink-3/40" /> {t("overview.yesterday")}
               </span>
-            </div>
+            </ChartHead>
             <HourChart label={t("overview.byHour")} hours={data?.byHour ?? EMPTY} yesterday={data?.yesterdayByHour ?? EMPTY} current={new Date().getHours()} />
           </>
         )}

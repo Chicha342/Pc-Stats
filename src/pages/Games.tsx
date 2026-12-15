@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Trophy } from "lucide-react";
 import { AppIcon } from "../components/AppIcon";
-import { Ledger, LedgerCells } from "../components/Ledger";
+import { DataTable, MainCell, NameCell, NumCell, RankCell, ShareCell } from "../components/DataTable";
 import { GamesEmpty } from "../components/EmptyScreens";
 import { Hero, LiveMark, Section } from "../components/Page";
 import { PeriodPicker } from "../components/PeriodPicker";
@@ -52,73 +52,78 @@ function Favourite({ g, data }: { g: GameRow; data: GamesSummary }) {
 /** Games marked "Прошёл": how many, when, and in how many hours. */
 function Completed({ data }: { data: GamesSummary }) {
   const { t, i18n } = useTranslation();
-  const fmt = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" });
+  const fmt = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "long", year: "numeric" });
   const avg = data.completed.reduce((s, g) => s + g.playMs, 0) / data.completed.length;
   return (
-    <Section title={t("games.completedTitle")}>
-      <Facts
-        items={[
-          { label: t("games.completedInPeriod", { n: data.completedInRange }), value: t("games.completedTotal", { count: data.completed.length }) },
-          avg > 0 && { label: t("games.completedAvg"), value: <Dur ms={avg} /> },
+    <Section
+      title={t("games.completedTitle")}
+      hint={[t("games.completedTotal", { count: data.completed.length }), t("games.completedInPeriod", { n: data.completedInRange }), avg > 0 && `${t("games.completedAvg").toLowerCase()} ${formatDuration(avg)}`].filter(Boolean).join(", ")}
+    >
+      <DataTable
+        label={t("games.completedTitle")}
+        columns={[
+          { label: t("table.game"), width: "minmax(0,1fr)" },
+          { label: t("table.completed"), width: "170px", right: true },
+          { label: t("table.toBeat"), width: "150px", right: true },
         ]}
+        rows={data.completed.map((g) => ({
+          key: g.id,
+          cells: [
+            <NameCell to={`/apps/${g.id}`} icon={icon(g, 32)} name={g.name} />,
+            <NumCell>{fmt.format(g.completedAt)}</NumCell>,
+            <MainCell>{g.playMs > 0 ? formatDuration(g.playMs) : "—"}</MainCell>,
+          ],
+        }))}
       />
-      <ul className="scroll-area -mr-4 mt-6 max-h-[320px] pr-3">
-        {data.completed.map((g) => (
-          <li key={g.id}>
-            <Link to={`/apps/${g.id}`} className="-mx-2.5 flex items-center gap-3.5 rounded-[14px] px-2.5 py-2 transition-colors hover:bg-wall">
-              {icon(g, 32)}
-              <span className="min-w-0 flex-1 truncate font-semibold">{g.name}</span>
-              <span className="t-note shrink-0">{fmt.format(g.completedAt)}</span>
-              <span className="t-num w-24 shrink-0 text-right text-[17px]">{g.playMs > 0 && <Dur ms={g.playMs} />}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </Section>
   );
 }
 
-function GameLedger({ data }: { data: GamesSummary }) {
+function GameTable({ data }: { data: GamesSummary }) {
   const { t, i18n } = useTranslation();
   const fmt = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" });
   const max = data.games[0].ms;
   return (
-    <Section>
-      <Ledger icon={40}>
-        {data.games.map((g, i) => (
-          <li key={g.id}>
-            <Link to={`/apps/${g.id}`} className="ledger-row">
-              <LedgerCells
-                rank={i + 1}
-                icon={icon(g, 40)}
-                name={g.name}
-                marks={
-                  <>
-                    {g.completedAt !== null && (
-                      <span title={t("games.completedBadge")} className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-liquid-ink">
-                        <Trophy size={13} strokeWidth={2.2} /> {t("games.completedBadge")}
-                      </span>
-                    )}
-                    {g.id === data.liveGameId && <LiveMark />}
-                  </>
-                }
-                note={
-                  <>
-                    {[g.source && t(`games.source.${g.source}`, { defaultValue: g.source }), t("games.last", { date: fmt.format(g.lastPlayed) })].filter(Boolean).join(", ")}
-                    <br />
-                    {t("detail.longest")}: {formatDuration(g.longestMs)}
-                  </>
-                }
-                ms={g.ms}
-                max={max}
-                index={i}
-                value={<Dur ms={g.ms} />}
-                valueNote={`${t("games.playsN", { n: g.plays })}, ${t("games.daysN", { n: g.daysActive })}`}
-              />
-            </Link>
-          </li>
-        ))}
-      </Ledger>
+    <Section title={t("games.all")}>
+      <DataTable
+        label={t("games.all")}
+        columns={[
+          { label: "№", width: "24px" },
+          { label: t("table.game"), width: "minmax(0,1.3fr)" },
+          { label: t("table.share"), width: "minmax(0,1fr)" },
+          { label: t("table.sessions"), width: "76px", right: true, wide: true },
+          { label: t("table.longest"), width: "112px", right: true, wide: true },
+          { label: t("table.last"), width: "116px", right: true, wide: true },
+          { label: t("table.time"), width: "108px", right: true },
+        ]}
+        rows={data.games.map((g, i) => ({
+          key: g.id,
+          cells: [
+            <RankCell n={i + 1} />,
+            <NameCell
+              to={`/apps/${g.id}`}
+              icon={icon(g, 36)}
+              name={g.name}
+              note={g.source && t(`games.source.${g.source}`, { defaultValue: g.source })}
+              marks={
+                <>
+                  {g.completedAt !== null && (
+                    <span title={t("games.completedBadge")} className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-liquid-ink">
+                      <Trophy size={13} strokeWidth={2.2} /> {t("games.completedBadge")}
+                    </span>
+                  )}
+                  {g.id === data.liveGameId && <LiveMark />}
+                </>
+              }
+            />,
+            <ShareCell ms={g.ms} max={max} total={data.totalMs} index={i} />,
+            <NumCell>{g.plays}</NumCell>,
+            <NumCell>{formatDuration(g.longestMs)}</NumCell>,
+            <NumCell>{fmt.format(g.lastPlayed)}</NumCell>,
+            <MainCell>{formatDuration(g.ms)}</MainCell>,
+          ],
+        }))}
+      />
     </Section>
   );
 }
@@ -159,16 +164,13 @@ export default function Games() {
                 ]}
           >
             <div>
-              <p className="t-chart">{t("games.byDay")}</p>
               <DayChart label={t("games.byDay")} data={data?.daily ?? []} />
             </div>
           </Hero>
 
-          <div className="grid grid-cols-1 gap-[var(--section-gap)] min-[1000px]:auto-cols-fr min-[1000px]:grid-flow-col">
-            {fav && data && <Favourite g={fav} data={data} />}
-            {data && data.completed.length > 0 && <Completed data={data} />}
-          </div>
-          {fav && data && <GameLedger data={data} />}
+          {fav && data && <Favourite g={fav} data={data} />}
+          {fav && data && <GameTable data={data} />}
+          {data && data.completed.length > 0 && <Completed data={data} />}
         </>
       )}
     </div>

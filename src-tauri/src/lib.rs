@@ -4,6 +4,7 @@
 //! webview (frees WebView2 memory) while the Rust core keeps tracking;
 //! the tray / a second launch re-creates it.
 
+mod app_icon;
 mod bridge;
 mod commands;
 pub mod core;
@@ -237,6 +238,7 @@ pub fn run() {
             app.manage(Mutex::new(Some(handle)));
 
             tray::create(app.handle(), s.paused, &s.language)?;
+            app_icon::refresh(app.handle());
             if !std::env::args().any(|a| a == "--hidden") {
                 window::show_main(app.handle());
             }

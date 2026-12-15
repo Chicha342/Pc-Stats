@@ -47,8 +47,8 @@
   --scrim: rgba(10, 24, 20, 0.34);
 
   /* type */
-  --gauge: "Digits", "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", sans-serif;
-  --text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --gauge: "Onest", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --text: "Onest", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 
   /* radii: outer = inner + inset */
   --r-sheet: 28px;

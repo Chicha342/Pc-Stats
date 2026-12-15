@@ -17,6 +17,7 @@ pub fn show_main(app: &AppHandle) {
     match WebviewWindowBuilder::from_config(app, &cfg).and_then(|b| b.build()) {
         Ok(w) => {
             apply_backdrop(&w);
+            crate::app_icon::refresh(app);
             let _ = w.set_focus();
         }
         Err(e) => log::error!("failed to create main window: {e}"),

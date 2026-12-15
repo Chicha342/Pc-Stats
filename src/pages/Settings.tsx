@@ -68,7 +68,7 @@ function AccentPicker() {
 
 function BackgroundRows() {
   const { t } = useTranslation();
-  const { bgVersion, bgBlur, bgDim, setBackground } = useUi();
+  const { bgVersion, bgSoft, bgDim, setBackground } = useUi();
   const [error, setError] = useState<string | null>(null);
   if (!isTauri()) return null;
   const pick = () =>
@@ -101,7 +101,7 @@ function BackgroundRows() {
       {bgVersion !== null && (
         <>
           <Row label={t("settings.backgroundBlur")}>
-            <Slider label={t("settings.backgroundBlur")} value={bgBlur} min={0} max={60} step={2} format={(v) => `${v}px`} onChange={(v) => setBackground({ bgBlur: v })} />
+            <Slider label={t("settings.backgroundBlur")} value={bgSoft} min={0} max={60} step={2} format={(v) => `${v}px`} onChange={(v) => setBackground({ bgSoft: v })} />
           </Row>
           <Row label={t("settings.backgroundDim")} hint={t("settings.backgroundDimHint")}>
             <Slider label={t("settings.backgroundDim")} value={bgDim} min={0} max={0.8} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setBackground({ bgDim: v })} />

@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 import { EyeOff } from "lucide-react";
 import { AppIcon } from "../components/AppIcon";
 import { Split } from "../components/Split";
-import { Ledger, LedgerCells } from "../components/Ledger";
+import { CategoryCell, DataTable, MainCell, NameCell, NumCell, RankCell, ShareCell } from "../components/DataTable";
 import { EmptyNote } from "../components/EmptyState";
 import { SitesEmpty } from "../components/EmptyScreens";
 import { Hero, Section } from "../components/Page";
 import { PeriodPicker } from "../components/PeriodPicker";
-import { Dur, Reading } from "../components/Reading";
+import { Reading } from "../components/Reading";
 import { SearchField } from "../components/SearchField";
 import { DayChart, HourChart } from "../components/Chart";
 import { useSetSiteIgnored, useSites } from "../hooks/useData";
@@ -65,7 +65,6 @@ export default function Sites() {
             ]}
       >
         <div>
-          <p className="t-chart">{t("sites.byDay")}</p>
           <DayChart label={t("sites.byDay")} data={data?.daily ?? []} />
         </div>
       </Hero>
@@ -76,7 +75,7 @@ export default function Sites() {
             items={(data?.categories ?? []).map(([k, ms]) => ({ key: k, color: CAT_COLOR[k] ?? CAT_COLOR.other, ms, label: t(`categories.${k}`), value: `${Math.round((ms / (catTotal || 1)) * 100)}%` }))}
           />
         </Section>
-        <Section title={t("sites.byHour")} className="fill-y">
+        <Section title={t("sites.byHour")} hint={t("chart.hourSum")} className="fill-y">
           <HourChart label={t("sites.byHour")} hours={data?.hours ?? new Array(24).fill(0)} height={190} fill />
         </Section>
       </div>
@@ -89,37 +88,42 @@ export default function Sites() {
             </button>
           </EmptyNote>
         )}
-        <Ledger icon={36} action>
-            {list.map((s, i) => {
+        {list.length > 0 && (
+          <DataTable
+            label={t("sites.all")}
+            columns={[
+              { label: "№", width: "24px" },
+              { label: t("table.site"), width: "minmax(0,1.2fr)" },
+              { label: t("table.category"), width: "130px", wide: true },
+              { label: t("table.share"), width: "minmax(0,1fr)" },
+              { label: t("table.visits"), width: "96px", right: true, wide: true },
+              { label: t("table.time"), width: "108px", right: true },
+              { label: "", width: "36px" },
+            ]}
+            rows={list.map((s, i) => {
               const color = s.color ?? CAT_COLOR[s.category ?? "other"];
-              return (
-                <li key={s.id} className="ledger-row hoverable group">
-                  <LedgerCells
-                    rank={i + 1}
-                    icon={<AppIcon id={-1} name={s.domain} color={color} hasIcon={false} size={36} />}
-                    name={s.name}
-                    note={t(`categories.${s.category ?? "other"}`)}
-                    ms={s.ms}
-                    max={max}
-                    color={color}
-                    index={i}
-                    value={<Dur ms={s.ms} />}
-                    valueNote={t("sites.visitsN", { n: s.visits })}
-                    action={
-                      <button
-                        onClick={() => ignore.mutate({ id: s.id, ignored: true })}
-                        title={t("sites.ignore")}
-                        aria-label={`${t("sites.ignore")}: ${s.domain}`}
-                        className="icon-btn opacity-45 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                      >
-                        <EyeOff size={17} strokeWidth={1.8} />
-                      </button>
-                    }
-                  />
-                </li>
-              );
+              return {
+                key: s.id,
+                cells: [
+                  <RankCell n={i + 1} />,
+                  <NameCell icon={<AppIcon id={-1} name={s.domain} color={color} hasIcon={false} size={32} />} name={s.name} />,
+                  <CategoryCell color={color}>{t(`categories.${s.category ?? "other"}`)}</CategoryCell>,
+                  <ShareCell ms={s.ms} max={max} total={data?.totalMs ?? 0} color={color} index={i} />,
+                  <NumCell>{s.visits}</NumCell>,
+                  <MainCell>{formatDuration(s.ms)}</MainCell>,
+                  <button
+                    onClick={() => ignore.mutate({ id: s.id, ignored: true })}
+                    title={t("sites.ignore")}
+                    aria-label={`${t("sites.ignore")}: ${s.domain}`}
+                    className="icon-btn opacity-45 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  >
+                    <EyeOff size={17} strokeWidth={1.8} />
+                  </button>,
+                ],
+              };
             })}
-        </Ledger>
+          />
+        )}
         <p className="t-note mt-5">{t("sites.privacy")}</p>
       </Section>
     </div>

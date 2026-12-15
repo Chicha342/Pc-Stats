@@ -123,7 +123,7 @@ function GoalItem({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
 
       <div className={g.enabled ? "" : "opacity-55"}>
         <div className="mt-4 flex items-baseline justify-between gap-3">
-          <div className="t-num text-[32px] leading-none font-light">
+          <div className="t-num text-[28px] leading-none font-semibold tracking-[-0.02em]">
             <Dur ms={g.todayMs} /> <span className="text-[17px] font-normal text-ink-2">/ {formatDuration(target)}</span>
           </div>
           <div
@@ -141,7 +141,9 @@ function GoalItem({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
           <span className={g.streak > 0 ? "font-semibold text-ink" : ""}>{t("goals.streak", { count: g.streak })}</span>
           <span>{t("goals.best", { count: g.bestStreak })}</span>
           {g.trackedDays > 0 && <span>{t("goals.kept", { a: g.keptDays, b: g.trackedDays })}</span>}
-          <div className="flex basis-full gap-1" role="group" aria-label={t("goals.last14")}>
+          <div className="basis-full">
+            <div className="t-note mb-1.5">{t("goals.last14")}</div>
+            <div className="flex gap-1" role="group" aria-label={t("goals.last14")}>
             {g.history.map((h) => (
               <span
                 key={h.day}
@@ -153,6 +155,7 @@ function GoalItem({ g, onEdit }: { g: GoalStatus; onEdit: () => void }) {
                 {h.state === "missed" && <span className="absolute inset-x-0 bottom-0 h-1/2 bg-over" />}
               </span>
             ))}
+            </div>
           </div>
         </div>
       </div>

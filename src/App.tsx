@@ -61,7 +61,7 @@ export default function App() {
           <div className="flex h-full flex-col">
             <TopBar onTitle={setTitle} onControls={setControls} />
             <main className="scroll-area min-h-0 flex-1">
-              <div className="mx-auto max-w-[calc(1480px+2*var(--gutter))] px-[var(--gutter)] pb-[104px]">
+              <div className="mx-auto max-w-[calc(1480px+2*var(--gutter))] px-[var(--gutter)] pt-[var(--section-gap)] pb-[104px]">
                 <Screens />
               </div>
             </main>

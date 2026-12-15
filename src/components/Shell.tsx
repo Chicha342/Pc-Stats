@@ -53,7 +53,7 @@ export function TopBar({ onTitle, onControls }: { onTitle: (el: HTMLElement | nu
   const { t } = useTranslation();
   const demo = useSettings().data?.demoMode;
   return (
-    <div data-tauri-drag-region className="top-bar relative z-20 flex h-[60px] shrink-0 items-center gap-4 pl-[var(--gutter)]">
+    <div data-tauri-drag-region className="top-bar relative z-20 flex h-[60px] shrink-0 items-center gap-4">
       <span className="pointer-events-none -mr-1" title={t("app.name")}>
         <Logo size={34} />
       </span>
@@ -63,7 +63,7 @@ export function TopBar({ onTitle, onControls }: { onTitle: (el: HTMLElement | nu
           {t("settings.demoBadge")}
         </Link>
       )}
-      <div ref={onControls} className="flex shrink-0 items-center gap-1.5" />
+      <div ref={onControls} className="top-controls flex shrink-0 items-center gap-1.5" />
       {isTauri() && <CaptionButtons />}
     </div>
   );

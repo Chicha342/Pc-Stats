@@ -9,11 +9,11 @@ import { Split } from "../components/Split";
 import { Leader, NoFigure } from "../components/Leader";
 import { TrackingGuide } from "../components/EmptyScreens";
 import { EmptyState } from "../components/EmptyState";
-import { Ledger, LedgerCells } from "../components/Ledger";
+import { CategoryCell, DataTable, MainCell, NameCell, RankCell, ShareCell } from "../components/DataTable";
 import { Hero, Section } from "../components/Page";
 import { Dur, Reading } from "../components/Reading";
 import { Segmented } from "../components/Segmented";
-import { DayChart, HourChart, BarChart } from "../components/Chart";
+import { BarChart, ChartHead, DayChart, HourChart } from "../components/Chart";
 import { useReport } from "../hooks/useData";
 import { reportLabel, reportRange, type ReportKind } from "../lib/reportPeriod";
 import { formatDuration } from "../lib/format";
@@ -55,7 +55,7 @@ function Leaders({ r }: { r: Report | undefined }) {
         figure={game ? <AppIcon id={game.id} name={game.name} color="var(--liquid)" hasIcon={game.hasIcon} size={56} /> : <NoFigure icon={Gamepad2} />}
         label={t("reports.games")}
         name={game?.name}
-        note={r && r.gamesMs > 0 ? t("games.playsN", { n: r.gamePlays }) : t("empty.reports.noGames")}
+        note={r && r.gamesMs > 0 ? t("games.sessionsN", { count: r.gamePlays }) : t("empty.reports.noGames")}
         value={r && r.gamesMs > 0 && <Dur ms={r.gamesMs} />}
       />
       <Leader
@@ -116,7 +116,6 @@ function ReportEmpty({ kind, past, from, label, onNow, onYear }: { kind: ReportK
     >
       {shown.totalMs > 0 ? (
         <div className="px-6 pt-5 pb-4">
-          <p className="t-chart">{chart}</p>
           <DayChart label={chart} data={shown.daily} />
         </div>
       ) : (
@@ -209,8 +208,12 @@ export default function Reports() {
             ]}
       >
         <div>
-          <p className="t-chart">{chart}</p>
-          {days ? <DayChart label={chart} data={r.daily} /> : <HourChart label={chart} hours={r?.byHour ?? EMPTY} />}
+          {days ? <DayChart label={chart} data={r.daily} /> : (
+            <>
+              <ChartHead title={chart} hint={t("chart.perHour")} />
+              <HourChart label={chart} hours={r?.byHour ?? EMPTY} />
+            </>
+          )}
         </div>
       </Hero>
 
@@ -227,7 +230,7 @@ export default function Reports() {
           <Highlight label={t("overview.unlocks")} value={r?.unlocks ?? "—"} hint={r?.topMonth ? t("reports.topMonth", { m: monthName(r.topMonth[0]) }) : undefined} />
         </dl>
         {days && (
-          <Section title={weekdays ? t("reports.byWeekday") : t("reports.byHour")} className="fill-y">
+          <Section title={weekdays ? t("reports.byWeekday") : t("reports.byHour")} hint={t(weekdays ? "chart.weekday" : "chart.hourSum")} className="fill-y">
             {weekdays ? <WeekdayChart label={t("reports.byWeekday")} values={r.byWeekday} /> : <HourChart label={t("reports.byHour")} hours={r.byHour} height={200} fill />}
           </Section>
         )}
@@ -235,24 +238,26 @@ export default function Reports() {
       </div>
 
       <Section title={t("reports.topApps")}>
-        <Ledger>
-          {r?.topApps.map((a, i) => (
-            <li key={a.id}>
-              <Link to={`/apps/${a.id}`} className="ledger-row">
-                <LedgerCells
-                  rank={i + 1}
-                  icon={<AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={32} />}
-                  name={a.name}
-                  ms={a.ms}
-                  max={max}
-                  color={a.color}
-                  index={i}
-                  value={<Dur ms={a.ms} />}
-                />
-              </Link>
-            </li>
-          ))}
-        </Ledger>
+        <DataTable
+          label={t("reports.topApps")}
+          columns={[
+            { label: "№", width: "24px" },
+            { label: t("table.app"), width: "minmax(0,1.2fr)" },
+            { label: t("table.category"), width: "130px", wide: true },
+            { label: t("table.share"), width: "minmax(0,1fr)" },
+            { label: t("table.time"), width: "108px", right: true },
+          ]}
+          rows={(r?.topApps ?? []).map((a, i) => ({
+            key: a.id,
+            cells: [
+              <RankCell n={i + 1} />,
+              <NameCell to={`/apps/${a.id}`} icon={<AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={32} />} name={a.name} />,
+              <CategoryCell color={a.color}>{t(`categories.${a.category ?? "other"}`, { defaultValue: a.category ?? "" })}</CategoryCell>,
+              <ShareCell ms={a.ms} max={max} total={r?.totalMs ?? 0} color={a.color} index={i} />,
+              <MainCell>{formatDuration(a.ms)}</MainCell>,
+            ],
+          }))}
+        />
       </Section>
 
       <div className="grid grid-cols-1 gap-[var(--section-gap)] min-[1000px]:grid-cols-2">

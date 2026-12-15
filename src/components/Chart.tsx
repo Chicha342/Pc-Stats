@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { durationTicks, formatDuration, formatShort } from "../lib/format";
-import { parseDay } from "../lib/period";
+import { dayKey, parseDay } from "../lib/period";
 import type { DayPoint } from "../lib/api";
 
 export interface Column {
@@ -62,6 +62,8 @@ interface Geometry {
   color?: string;
   current?: number;
   anchor?: "start";
+  /** Dashed line across the columns. */
+  average?: number;
 }
 
 const geometry = (n: number, width: number, pairs: boolean) => {
@@ -76,7 +78,7 @@ const geometry = (n: number, width: number, pairs: boolean) => {
  * Everything that does not depend on the pointer. All columns are one shape, so a year
  * costs the browser the same as a week, and the entrance is one transform.
  */
-const Plot = memo(function Plot({ data, width, height, top, ticks, color, current, anchor }: Geometry) {
+const Plot = memo(function Plot({ data, width, height, top, ticks, color, current, anchor, average }: Geometry) {
   const n = data.length;
   const pairs = data.some((d) => d.prev !== undefined);
   const { col, dense, w, bar } = geometry(n, width, pairs);
@@ -94,15 +96,17 @@ const Plot = memo(function Plot({ data, width, height, top, ticks, color, curren
       ))}
       {/* a new range grows again, a live update only changes the shape */}
       <svg key={`${n}-${data[0]?.key}`} aria-hidden width={width} height={height} className="grow absolute inset-0">
-        {before && <path d={before} className="fill-ink-3" fillOpacity={0.36} />}
+        {before && <path d={before} className="fill-ink-3" fillOpacity={0.3} />}
         <path d={now} className="chart-now" style={{ fill: color ?? "var(--liquid)" }} />
       </svg>
-      {notable(data, col).map((i) => (
+      {!!average && <span aria-hidden className="absolute inset-x-0 border-t-2 border-dashed border-ink-2/70" style={{ bottom: y(average) - 1 }} />}
+      {/* few columns: every one carries its value, nothing has to be looked up */}
+      {(n <= 8 && !pairs ? data.flatMap((d, i) => (d.ms > 0 ? [i] : [])) : notable(data, col)).map((i) => (
         <span
           key={i}
           aria-hidden
-          className="t-num absolute -translate-x-1/2 text-[13px] leading-none font-semibold whitespace-nowrap text-ink"
-          style={{ left: (i + 0.5) * col, bottom: Math.max(y(data[i].ms), y(data[i].prev ?? 0)) + 7 }}
+          className="t-num absolute -translate-x-1/2 rounded-[5px] bg-plate/85 px-1 py-0.5 text-[13px] leading-none font-semibold whitespace-nowrap text-ink"
+          style={{ left: (i + 0.5) * col, bottom: Math.max(y(data[i].ms), y(data[i].prev ?? 0)) + 5 }}
         >
           {formatShort(data[i].ms)}
         </span>
@@ -136,6 +140,7 @@ export function BarChart({
   current,
   names,
   anchor,
+  average,
 }: {
   data: Column[];
   /** What the chart shows, for screen readers. */
@@ -151,6 +156,7 @@ export function BarChart({
   names?: [string, string];
   /** Tick text starts at its column (months) instead of being centred under it. */
   anchor?: "start";
+  average?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -203,7 +209,7 @@ export function BarChart({
         style={fill ? { left: SCALE } : { height }}
       >
         {hover && <span className="absolute rounded-[6px] bg-etch-soft" style={{ left: x - Math.max(col, 6) / 2, width: Math.max(col, 6), top: -6, bottom: 0 }} />}
-        {width > 0 && n > 0 && <Plot {...{ data, width, height, top, ticks, color, current, anchor }} />}
+        {width > 0 && n > 0 && <Plot {...{ data, width, height, top, ticks, color, current, anchor, average }} />}
         {hover && (
           <div className="tip !absolute -translate-x-1/2" style={{ left: Math.min(Math.max(x, 60), Math.max(60, width - 90)), bottom: height + 10 }}>
             <div className="whitespace-nowrap text-ink-2">{hover.title}</div>
@@ -236,14 +242,31 @@ export function HourChart({ hours, yesterday, current, label, ...rest }: { hours
   return <BarChart data={data} label={label} current={current} names={yesterday && [t("overview.today"), t("overview.yesterday")]} {...rest} />;
 }
 
-/** Time per day. */
+/** Name of a chart, what its columns mean, and the legend at the right. */
+export function ChartHead({ title, hint, children }: { title: string; hint?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+      <div>
+        <p className="t-chart">{title}</p>
+        {hint && <p className="t-note">{hint}</p>}
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-ink-2">{children}</div>}
+    </div>
+  );
+}
+
+/** Time per day with its name, the average day and the running one marked. */
 export function DayChart({ data, label, ...rest }: { data: DayPoint[]; label: string; color?: string; height?: number }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const used = data.filter((p) => p.ms > 0);
+  const average = used.length > 1 ? used.reduce((s, p) => s + p.ms, 0) / used.length : undefined;
+  const last = data.length - 1;
+  const today = data[last]?.day === dayKey(new Date()) ? last : undefined;
   const long = data.length > 35;
   const points = useMemo(() => {
     const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(i18n.language, o);
     const tip = fmt({ weekday: "short", day: "numeric", month: "long" });
-    const tick = long ? fmt({ month: "short" }) : data.length > 8 ? fmt({ day: "numeric" }) : fmt({ weekday: "short" });
+    const tick = long ? fmt({ month: "short" }) : data.length > 8 ? fmt({ day: "numeric" }) : fmt({ weekday: "short", day: "numeric" });
     const every = !long && data.length > 16 ? 2 : 1;
     return data.map((p, i) => {
       const d = parseDay(p.day);
@@ -252,5 +275,16 @@ export function DayChart({ data, label, ...rest }: { data: DayPoint[]; label: st
       return { key: p.day, ms: p.ms, tick: shown ? tick.format(d) : "", title: tip.format(d) };
     });
   }, [data, long, i18n.language]);
-  return <BarChart data={points} label={label} minTop={30 * 60_000} anchor={long ? "start" : undefined} {...rest} />;
+  return (
+    <>
+      <ChartHead title={label} hint={t("chart.perDay")}>
+        {average && (
+          <span className="flex items-center gap-2">
+            <span aria-hidden className="w-5 border-t-2 border-dashed border-ink-2/70" /> {t("chart.average")} <b className="t-num font-semibold text-ink">{formatDuration(average)}</b>
+          </span>
+        )}
+      </ChartHead>
+      <BarChart data={points} label={label} minTop={30 * 60_000} anchor={long ? "start" : undefined} average={average} current={today} {...rest} />
+    </>
+  );
 }

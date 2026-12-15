@@ -3,8 +3,8 @@ import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Cover } from "../components/Cover";
 import { EmptyNote, WiderPeriod } from "../components/EmptyState";
-import { Ledger, LedgerCells } from "../components/Ledger";
-import { TrackLedger } from "../components/MusicParts";
+import { DataTable, MainCell, NameCell, NumCell, ShareCell } from "../components/DataTable";
+import { TrackTable } from "../components/MusicParts";
 import { BackLink, Banner, Section } from "../components/Page";
 import { PeriodPicker } from "../components/PeriodPicker";
 import { Dur, Facts, Reading } from "../components/Reading";
@@ -31,16 +31,6 @@ export default function MusicArtist() {
       </div>
     );
   }
-  const main = d.albums[0];
-  const albumMax = main?.ms ?? 0;
-  // a long list of tracks leaves room beside it for the hours
-  const long = d.tracks.length > 6;
-  const byHour = (
-    <Section title={t("music.artist.byHour")} className={long ? "fill-y flex-1" : ""}>
-      <HourChart label={t("music.artist.byHour")} hours={d.hourly} height={170} fill={long} />
-    </Section>
-  );
-
   return (
     <div className="stack">
       <PeriodPicker />
@@ -76,59 +66,52 @@ export default function MusicArtist() {
           ]}
         />
         <div className="px-6 pt-5 pb-4">
-          <p className="t-chart">{t("music.byDay")}</p>
           <DayChart label={t("music.byDay")} data={d.daily} />
         </div>
       </header>
 
-      {!long && byHour}
+      <Section title={t("music.artist.byHour")} hint={t("chart.hourSum")}>
+        <HourChart label={t("music.artist.byHour")} hours={d.hourly} height={170} />
+      </Section>
 
-      <div className="grid grid-cols-1 gap-[var(--section-gap)] min-[1000px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <Section title={t("music.artist.tracks")}>
-          {d.tracks.length === 0 ? (
-            <EmptyNote title={t("empty.music.artistNone")} text={t("empty.music.artistText")}>
-              <WiderPeriod />
-            </EmptyNote>
-          ) : <TrackLedger tracks={d.tracks} note={(tr) => tr.album || "—"} />}
-        </Section>
-        <div className="stack">
-        <Section title={t("music.artist.albums")} className={long ? "" : "flex flex-1 flex-col"}>
-          {d.albums.length === 0 ? (
-            <EmptyNote title={t(d.tracks.length ? "music.artist.noAlbums" : "empty.music.artistNone")} text={d.tracks.length ? t("empty.music.albumsText") : undefined} />
-          ) : (
-            <>
-            <div className="mb-4 flex items-center gap-5">
-              <Cover id={main.coverTrackId} seed={main.name} hasCover={main.coverTrackId !== null} size={d.albums.length > 1 ? 132 : 200} radius={12} />
-              <div className="min-w-0">
-                <div className="t-section line-clamp-3">{main.name}</div>
-                <div className="t-note mt-1">{`${t("music.artist.albumTracks", { count: main.tracks })}, ${t("music.playsN", { count: main.plays })}`}</div>
-                <div className="t-value mt-2.5">
-                  <Dur ms={main.ms} />
-                </div>
-              </div>
-            </div>
-            <Ledger rank={false} icon={48}>
-              {d.albums.slice(1).map((a, i) => (
-                <li key={a.name} className="ledger-row">
-                  <LedgerCells
-                    icon={<Cover id={a.coverTrackId} seed={a.name} hasCover={a.coverTrackId !== null} size={48} radius={6} />}
-                    name={a.name}
-                    note={`${t("music.artist.albumTracks", { count: a.tracks })}, ${t("music.playsN", { count: a.plays })}`}
-                    ms={a.ms}
-                    max={albumMax}
-                    index={i}
-                    value={<Dur ms={a.ms} />}
-                  />
-                </li>
-              ))}
-            </Ledger>
-            </>
-          )}
-          {d.lastPlayed !== null && <p className="t-note mt-auto border-t border-etch-soft pt-4">{t("music.artist.lastPlayed", { date: date(d.lastPlayed) })}</p>}
-        </Section>
-        {long && byHour}
-        </div>
-      </div>
+      <Section title={t("music.artist.tracks")}>
+        {d.tracks.length === 0 ? (
+          <EmptyNote title={t("empty.music.artistNone")} text={t("empty.music.artistText")}>
+            <WiderPeriod />
+          </EmptyNote>
+        ) : (
+          <TrackTable label={t("music.artist.tracks")} tracks={d.tracks} total={d.totalMs} note={(tr) => tr.album || "—"} />
+        )}
+      </Section>
+
+      <Section title={t("music.artist.albums")} hint={d.lastPlayed !== null ? t("music.artist.lastPlayed", { date: date(d.lastPlayed) }) : undefined}>
+        {d.albums.length === 0 ? (
+          <EmptyNote title={t(d.tracks.length ? "music.artist.noAlbums" : "empty.music.artistNone")} text={d.tracks.length ? t("empty.music.albumsText") : undefined} />
+        ) : (
+          <DataTable
+            label={t("music.artist.albums")}
+            columns={[
+              { label: t("table.album"), width: "minmax(0,1.3fr)" },
+              { label: t("table.share"), width: "minmax(0,1fr)" },
+              { label: t("table.plays"), width: "124px", right: true, wide: true },
+              { label: t("table.time"), width: "108px", right: true },
+            ]}
+            rows={d.albums.map((a, i) => ({
+              key: a.name,
+              cells: [
+                <NameCell
+                  icon={<Cover id={a.coverTrackId} seed={a.name} hasCover={a.coverTrackId !== null} size={48} radius={6} />}
+                  name={a.name}
+                  note={t("music.artist.albumTracks", { count: a.tracks })}
+                />,
+                <ShareCell ms={a.ms} max={d.albums[0].ms} total={d.totalMs} index={i} />,
+                <NumCell>{a.plays}</NumCell>,
+                <MainCell>{formatDuration(a.ms)}</MainCell>,
+              ],
+            }))}
+          />
+        )}
+      </Section>
     </div>
   );
 }

@@ -37,7 +37,7 @@ export function ProductivityGauge({ data, className = "" }: { data: Productivity
       <div className={`grid gap-x-14 gap-y-6 ${days.length > 1 ? "@min-[860px]:grid-cols-2" : ""} ${rise}`}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="t-num text-[64px] leading-none font-light tracking-[-0.02em]">{s ?? "—"}</span>
+          <span className="t-num text-[56px] leading-none font-medium tracking-[-0.035em]">{s ?? "—"}</span>
           <span className="t-num text-[17px] text-ink-3">/ 100</span>
           <span className="text-[17px] font-semibold">{t(`productivity.${verdict}`)}</span>
           {diff != null && diff !== 0 && <span className="text-[14px] text-ink-2">{t(diff > 0 ? "productivity.up" : "productivity.down", { n: Math.abs(diff) })}</span>}
@@ -53,10 +53,10 @@ export function ProductivityGauge({ data, className = "" }: { data: Productivity
             <span key={m} className="absolute inset-y-0 w-px bg-ink-2" style={{ left: `${m}%` }} />
           ))}
         </div>
-        <div aria-hidden className="relative mt-1.5 h-4">
-          {MARKS.map((m) => (
-            <span key={m} className={`t-scale absolute ${m === 0 ? "" : m === 100 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${m}%` }}>
-              {m}
+        <div aria-hidden className="t-note mt-1.5 flex">
+          {(["zoneLow", "zoneMid", "zoneHigh"] as const).map((z, i) => (
+            <span key={z} className="shrink-0 truncate pr-2" style={{ width: `${MARKS[i + 1] - MARKS[i]}%` }}>
+              {t(`productivity.${z}`)}
             </span>
           ))}
         </div>
@@ -77,10 +77,13 @@ export function ProductivityGauge({ data, className = "" }: { data: Productivity
 
       </div>
         {days.length > 1 && (
-          <div className="flex h-24 items-stretch gap-1.5 @min-[860px]:h-auto">
+          <div className="flex min-w-0 flex-col">
+            <p className="mb-2 text-[14px] font-semibold">{t("productivity.daily")}</p>
+          <div className="flex h-28 flex-1 items-stretch gap-1.5">
             {days.map((d) => (
               <div key={d.day} className="flex min-w-0 flex-1 flex-col" title={`${new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(parseDay(d.day))}: ${d.score ?? "—"}`}>
-                <div className="flex flex-1 items-end">
+                <div className="flex flex-1 flex-col justify-end">
+                  {d.score !== null && days.length <= 14 && <span className="t-num mb-1 text-center text-[12px] font-semibold text-ink-2">{d.score}</span>}
                   <div
                     className="w-full rounded-t-[4px]"
                     style={d.score === null ? { height: 3, background: "var(--etch)" } : { height: `${Math.max(8, d.score)}%`, background: scoreColor(d.score) }}
@@ -91,6 +94,7 @@ export function ProductivityGauge({ data, className = "" }: { data: Productivity
                 </span>
               </div>
             ))}
+          </div>
           </div>
         )}
         <p className="t-note col-span-full -mt-1">{t("productivity.hint")}</p>

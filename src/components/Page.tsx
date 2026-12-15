@@ -11,12 +11,15 @@ export type Art = "apps" | "calendar" | "games" | "goals" | "music" | "overview"
 /** A block of content on its own opaque sheet. */
 export function Section({
   title,
+  hint,
   aside,
   className = "",
   children,
   ...rest
 }: {
   title?: React.ReactNode;
+  /** One line: what the numbers below mean. */
+  hint?: string;
   aside?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
@@ -25,8 +28,13 @@ export function Section({
   return (
     <section className={`plate min-w-0 ${className}`} {...rest}>
       {(title || aside) && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          {title && <h2 className="t-section">{title}</h2>}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          {title && (
+            <div>
+              <h2 className="t-section">{title}</h2>
+              {hint && <p className="t-note mt-0.5">{hint}</p>}
+            </div>
+          )}
           {aside}
         </div>
       )}

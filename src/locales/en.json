@@ -78,7 +78,13 @@
     "language": "Language",
     "accent": "Colour",
     "accentHint": "Changes buttons, charts and reliefs. Category colours stay yours.",
-    "accents": { "green": "Emerald", "ocean": "Ocean", "amethyst": "Amethyst", "garnet": "Garnet", "gold": "Gold" },
+    "accents": {
+      "green": "Emerald",
+      "ocean": "Ocean",
+      "amethyst": "Amethyst",
+      "garnet": "Garnet",
+      "gold": "Gold"
+    },
     "reduceTransparency": "Reduce transparency",
     "reduceTransparencyHint": "Frosted solid panels instead of glass — higher contrast",
     "tracking": "Tracking",
@@ -119,7 +125,7 @@
     "autostartError": "Could not change autostart: {{error}}",
     "autostartNotSaved": "Windows did not keep the setting",
     "background": "Your own background photo",
-    "backgroundHint": "Stretched across the window and blurred under the glass. Stays on this PC.",
+    "backgroundHint": "Fills the whole window. Stored only on this PC.",
     "backgroundPick": "Choose photo",
     "backgroundChange": "Change",
     "backgroundRemove": "Remove photo",
@@ -234,7 +240,10 @@
     "completedTotal_one": "{{count}} game",
     "completedTotal_other": "{{count}} games",
     "completedInPeriod": "in this period: {{n}}",
-    "completedAvg": "Average time to beat"
+    "completedAvg": "Average time to beat",
+    "all": "All games",
+    "sessionsN_one": "{{count}} session",
+    "sessionsN_other": "{{count}} sessions"
   },
   "sites": {
     "total": "Time on websites",
@@ -304,11 +313,11 @@
     "alsoTop": "Also on top",
     "artist": {
       "kicker": "Artist",
-      "rankShare": "#{{rank}} among artists · {{p}}% of all music in this period",
+      "rankShare": "#{{rank}} among artists, {{p}}% of all music in this period",
       "notInPeriod": "Not played in this period",
       "allTime": "All time",
-      "since_one": "since {{date}} · {{count}} play",
-      "since_other": "since {{date}} · {{count}} plays",
+      "since_one": "since {{date}}, {{count}} play",
+      "since_other": "since {{date}}, {{count}} plays",
       "byHour": "When you listen",
       "tracks": "Tracks",
       "albums": "Albums",
@@ -435,7 +444,11 @@
     "productive": "Productive",
     "neutral": "Neutral",
     "distracting": "Distracting",
-    "hint": "Work and study raise the score, games and social apps lower it, media and other are neutral."
+    "hint": "Work and study raise the score, games and social apps lower it, media and other are neutral.",
+    "zoneLow": "Distracted",
+    "zoneMid": "Balanced",
+    "zoneHigh": "Productive",
+    "daily": "Score by day"
   },
   "goals": {
     "add": "Add",
@@ -726,5 +739,34 @@
     "productivity": "The score appears after 5 minutes of activity. Now: {{v}}.",
     "wrapped": "The summary is built from a whole year of records. Keep PC Stats running and it will appear here.",
     "wrappedBack": "To reports"
+  },
+  "chart": {
+    "perDay": "How much time each day added up to",
+    "perHour": "How many minutes of each hour you were at the computer",
+    "hourSum": "How much time of the period fell on each hour of the day",
+    "weekday": "How much time a day of the week takes on average",
+    "average": "Average"
+  },
+  "table": {
+    "app": "App",
+    "game": "Game",
+    "site": "Website",
+    "track": "Track",
+    "album": "Album",
+    "category": "Category",
+    "share": "Share of time",
+    "sessions": "Sessions",
+    "longest": "Longest",
+    "last": "Last played",
+    "time": "Time",
+    "plays": "Plays",
+    "visits": "Visits",
+    "completed": "Completed",
+    "toBeat": "Time to beat"
+  },
+  "facts": {
+    "first": "First activity",
+    "peak": "Busiest hour",
+    "active": "Hours with activity"
   }
 }

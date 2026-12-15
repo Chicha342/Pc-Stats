@@ -189,14 +189,13 @@ export default function AppDetail() {
           ]}
         />
         <div className="px-6 pt-5 pb-4">
-          <p className="t-chart">{t("apps.byDay")}</p>
           <DayChart label={t("apps.byDay")} data={d.daily} color={color} />
         </div>
       </header>
 
       {d.isGame && <GameCompleted id={d.id} completedAt={d.completedAt} playMs={d.completedPlayMs} allTimeMs={d.allTimeMs} />}
 
-      <Section title={t("detail.byHour")}>
+      <Section title={t("detail.byHour")} hint={t("chart.hourSum")}>
         <HourChart label={t("detail.byHour")} hours={d.hourly} color={color} height={170} />
       </Section>
 

@@ -1,16 +1,15 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Gamepad2 } from "lucide-react";
 import { AppIcon } from "../components/AppIcon";
 import { AppsEmpty } from "../components/EmptyScreens";
 import { EmptyNote } from "../components/EmptyState";
-import { Ledger, LedgerCells } from "../components/Ledger";
+import { CategoryCell, DataTable, MainCell, NameCell, NumCell, RankCell, ShareCell } from "../components/DataTable";
 import { Hero, LiveMark, Section } from "../components/Page";
 import { PeriodPicker } from "../components/PeriodPicker";
-import { Dur, Reading } from "../components/Reading";
+import { Reading } from "../components/Reading";
 import { SearchField } from "../components/SearchField";
-import { DayChart, HourChart } from "../components/Chart";
+import { ChartHead, DayChart, HourChart } from "../components/Chart";
 import { useApps } from "../hooks/useData";
 import { useUi } from "../store/ui";
 import { rangeFor } from "../lib/period";
@@ -47,36 +46,44 @@ function CategoryFilter({ apps, value, onChange }: { apps: AppRow[]; value: stri
   );
 }
 
-function AppList({ apps, total, liveId }: { apps: AppRow[]; total: number; liveId: number | null }) {
+function AppTable({ apps, total, liveId }: { apps: AppRow[]; total: number; liveId: number | null }) {
   const { t } = useTranslation();
   const max = apps[0]?.ms ?? 0;
   return (
-    <Ledger icon={36}>
-      {apps.map((a, i) => (
-        <li key={a.id}>
-          <Link to={`/apps/${a.id}`} className="ledger-row">
-            <LedgerCells
-              rank={i + 1}
-              icon={<AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={36} />}
-              name={a.name}
-              marks={
-                <>
-                  {a.isGame && <Gamepad2 size={15} className="shrink-0 text-ink-3" aria-label={t("apps.game")} />}
-                  {a.id === liveId && <LiveMark />}
-                </>
-              }
-              note={t(`categories.${a.category ?? "other"}`, { defaultValue: a.category ?? "" })}
-              ms={a.ms}
-              max={max}
-              color={a.color}
-              index={i}
-              value={<Dur ms={a.ms} />}
-              valueNote={`${Math.round((a.ms / (total || 1)) * 1000) / 10}%, ${t("apps.sessionsShort", { n: a.sessions })}`}
-            />
-          </Link>
-        </li>
-      ))}
-    </Ledger>
+    <DataTable
+      label={t("nav.apps")}
+      columns={[
+        { label: "№", width: "24px" },
+        { label: t("table.app"), width: "minmax(0,1.2fr)" },
+        { label: t("table.category"), width: "130px", wide: true },
+        { label: t("table.share"), width: "minmax(0,1fr)" },
+        { label: t("table.sessions"), width: "76px", right: true, wide: true },
+        { label: t("table.longest"), width: "112px", right: true, wide: true },
+        { label: t("table.time"), width: "108px", right: true },
+      ]}
+      rows={apps.map((a, i) => ({
+        key: a.id,
+        cells: [
+          <RankCell n={i + 1} />,
+          <NameCell
+            to={`/apps/${a.id}`}
+            icon={<AppIcon id={a.id} name={a.name} color={a.color} hasIcon={a.hasIcon} size={32} />}
+            name={a.name}
+            marks={
+              <>
+                {a.isGame && <Gamepad2 size={15} className="shrink-0 text-ink-3" aria-label={t("apps.game")} />}
+                {a.id === liveId && <LiveMark />}
+              </>
+            }
+          />,
+          <CategoryCell color={a.color}>{t(`categories.${a.category ?? "other"}`, { defaultValue: a.category ?? "" })}</CategoryCell>,
+          <ShareCell ms={a.ms} max={max} total={total} color={a.color} index={i} />,
+          <NumCell>{a.sessions}</NumCell>,
+          <NumCell>{formatDuration(a.longestMs)}</NumCell>,
+          <MainCell>{formatDuration(a.ms)}</MainCell>,
+        ],
+      }))}
+    />
   );
 }
 
@@ -124,13 +131,19 @@ export default function Apps() {
             ]}
       >
         <div>
-          <p className="t-chart">{chart}</p>
-          {data?.hourly ? <HourChart label={chart} hours={data.hourly} /> : <DayChart label={chart} data={data?.daily ?? []} />}
+          {data?.hourly ? (
+            <>
+              <ChartHead title={chart} hint={t("chart.perHour")} />
+              <HourChart label={chart} hours={data.hourly} />
+            </>
+          ) : (
+            <DayChart label={chart} data={data?.daily ?? []} />
+          )}
         </div>
       </Hero>
 
       <Section>
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <CategoryFilter apps={data?.apps ?? []} value={cat} onChange={setCat} />
           <SearchField label={t("apps.search")} value={query} onChange={setQuery} />
         </div>
@@ -147,7 +160,7 @@ export default function Apps() {
             </button>
           </EmptyNote>
         )}
-        <AppList apps={filtered} total={data?.totalMs ?? 0} liveId={data?.liveAppId ?? null} />
+        {filtered.length > 0 && <AppTable apps={filtered} total={data?.totalMs ?? 0} liveId={data?.liveAppId ?? null} />}
       </Section>
     </div>
   );

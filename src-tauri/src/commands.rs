@@ -162,8 +162,10 @@ pub async fn get_ui_prefs(state: State<'_, AppState>) -> CmdResult<Option<String
 }
 
 #[tauri::command]
-pub async fn set_ui_prefs(state: State<'_, AppState>, prefs: String) -> CmdResult<()> {
-    settings::save_ui(&state.real.lock().unwrap(), &prefs).map_err(err)
+pub async fn set_ui_prefs(app: AppHandle, state: State<'_, AppState>, prefs: String) -> CmdResult<()> {
+    settings::save_ui(&state.real.lock().unwrap(), &prefs).map_err(err)?;
+    crate::app_icon::apply(&app, Some(&prefs));
+    Ok(())
 }
 
 #[tauri::command]
