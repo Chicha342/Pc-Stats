@@ -4,7 +4,6 @@ on:
   push:
     branches: [macos]
     tags: ["v*-mac"]
-    paths-ignore: [.github/workflows/publish-mac.yml]
   workflow_dispatch:
 
 permissions:
