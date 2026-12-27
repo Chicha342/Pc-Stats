@@ -312,7 +312,7 @@ export default function Wrapped() {
   // Portal: the page transition wrapper uses transform/filter, which would trap `fixed`.
   return createPortal(
     <div className="fixed inset-0 z-40 flex flex-col bg-black text-white">
-      <div data-tauri-drag-region className="flex items-center gap-3 px-5 pt-4 pb-2">
+      <div data-tauri-drag-region className="flex items-center gap-3 px-5 pt-4 pb-2 [html.mac_&]:pt-11">
         <div className="flex flex-1 gap-1.5" data-tauri-drag-region>
           {slides.map((s, k) => (
             <div key={s.key} className="h-1 flex-1 overflow-hidden rounded-full bg-white/20">

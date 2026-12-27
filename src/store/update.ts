@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
 import { api, type UpdateInfo } from "../lib/api";
 import { isTauri } from "../lib/tauri";
+import { isMac } from "../lib/platform";
 
 export type UpdatePhase = "idle" | "checking" | "installing" | "restarting" | "error";
 
@@ -32,6 +33,7 @@ export const useUpdate = create<UpdateState>()((set, get) => ({
   },
   install: async () => {
     if (get().phase === "installing" || get().phase === "restarting") return;
+    if (isMac) return void api.openReleasePage(get().info?.url).catch((e) => set({ phase: "error", error: String(e) }));
     set({ phase: "installing", error: null, installing: get().info?.latest ?? null });
     try {
       const v = await api.installUpdate();

@@ -4,9 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { design } from "./lib/design";
 import { restorePrefs } from "./lib/prefs";
 import { isTauri } from "./lib/tauri";
+import { isMac } from "./lib/platform";
 
 // Set before first paint so the right background is used immediately.
 document.documentElement.classList.toggle("tauri", isTauri());
+document.documentElement.classList.toggle("mac", isTauri() && isMac);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 2_000, refetchOnWindowFocus: true, retry: 1 } },

@@ -1,3 +1,4 @@
+import { assetUrl } from "./platform";
 import { invoke } from "@tauri-apps/api/core";
 
 export interface AppUsage {
@@ -312,9 +313,9 @@ export interface UpdateInfo {
   size: number | null;
 }
 
-export const coverUrl = (id: number) => `http://cover.localhost/${id}`;
+export const coverUrl = (id: number) => assetUrl("cover", id);
 /** Custom background picture; `v` busts the cache after a new pick. */
-export const backgroundUrl = (v: number) => `http://bg.localhost/${v}`;
+export const backgroundUrl = (v: number) => assetUrl("bg", v);
 
 export interface RankedApp {
   id: number;

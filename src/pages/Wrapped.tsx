@@ -340,7 +340,7 @@ export default function Wrapped() {
       <button tabIndex={-1} aria-label={t("reports.prev")} onClick={() => go(-1)} className="absolute top-0 left-0 h-full w-[18%] cursor-w-resize opacity-0" />
       <button tabIndex={-1} aria-label={t("reports.next")} onClick={() => go(1)} className="absolute top-0 right-0 h-full w-[18%] cursor-e-resize opacity-0" />
 
-      <div data-tauri-drag-region className="absolute inset-x-0 top-0 flex items-center gap-2 px-6 pt-4 pb-2">
+      <div data-tauri-drag-region className="absolute inset-x-0 top-0 flex items-center gap-2 px-6 pt-4 pb-2 [html.mac_&]:pt-11">
         <div className="flex flex-1 gap-1.5" data-tauri-drag-region>
           {slides.map((s, k) => (
             <div key={s.key} className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">

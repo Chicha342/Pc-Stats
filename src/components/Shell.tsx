@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { Logo } from "./Logo";
 import { useSettings } from "../hooks/useData";
 import { isTauri } from "../lib/tauri";
+import { isMac } from "../lib/platform";
 
 /** Places in the top bar filled by the current screen. */
 export interface Slots {
@@ -48,7 +49,7 @@ function CaptionButtons() {
   );
 }
 
-/** Top bar: where you are on the left, for which period on the right, then the Windows buttons. */
+/** Top bar: where you are on the left, for which period on the right, then the Windows buttons (macOS has its own, on the left). */
 export function TopBar({ onTitle, onControls }: { onTitle: (el: HTMLElement | null) => void; onControls: (el: HTMLElement | null) => void }) {
   const { t } = useTranslation();
   const demo = useSettings().data?.demoMode;
@@ -64,7 +65,7 @@ export function TopBar({ onTitle, onControls }: { onTitle: (el: HTMLElement | nu
         </Link>
       )}
       <div ref={onControls} className="top-controls flex shrink-0 items-center gap-1.5" />
-      {isTauri() && <CaptionButtons />}
+      {isTauri() && !isMac && <CaptionButtons />}
     </div>
   );
 }

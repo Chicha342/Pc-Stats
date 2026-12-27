@@ -1,3 +1,4 @@
+import { assetUrl } from "../../lib/platform";
 import { useState } from "react";
 import { isTauri } from "../../lib/tauri";
 
@@ -20,7 +21,7 @@ export function AppIcon({
   if (hasIcon && isTauri() && !failed) {
     return (
       <img
-        src={`http://appicon.localhost/${id}`}
+        src={assetUrl("appicon", id)}
         alt=""
         width={size}
         height={size}

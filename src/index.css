@@ -329,6 +329,13 @@ input[type="range"] {
   .top-controls {
     margin-right: max(0px, calc(var(--side) - 136px));
   }
+  /* macOS: room for the traffic lights on the left, no caption buttons on the right */
+  html.mac .top-bar {
+    padding-left: max(var(--side), 88px);
+  }
+  html.mac .top-controls {
+    margin-right: var(--side);
+  }
 
   /* ---------- Blocks of content ---------- */
   .stack {

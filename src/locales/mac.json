@@ -1,0 +1,56 @@
+{
+  "ru": {
+    "window": { "close": "Закрыть в строку меню" },
+    "settings": {
+      "musicHint": "Что играет в Spotify, Apple Music, браузерах и плеерах (через «Исполняется» в macOS)",
+      "notificationsHint": "Уведомление macOS при 80% и 100% лимита и при выполнении цели",
+      "autostart": "Запускать при входе в macOS",
+      "autostartHint": "Стартует в строке меню, чтобы считать время с самого входа",
+      "autostartDev": "Сейчас запущена сборка для разработки — при входе в macOS будет стартовать именно она",
+      "autostartNotSaved": "macOS не сохранила настройку"
+    },
+    "detail": { "backgroundHint": "Считать время, пока приложение запущено, даже если окно не на переднем плане (например, музыка в фоне). Не входит в экранное время" },
+    "music": { "emptyHint": "Включите трек в Spotify, Apple Music, браузере или другом плеере: всё, что видно в «Исполняется» в macOS, попадёт сюда. Трек засчитывается после 30 секунд." },
+    "empty": {
+      "track": { "run": "Окно можно закрыть: программа останется в строке меню и продолжит считать. Чтобы не запускать её вручную, включите автозапуск." },
+      "music": { "text": "Подойдёт любой плеер, который видно в «Исполняется» в macOS." },
+      "goals": { "time": "Например, 1,5 часа в день по будням. macOS предупредит при 80 % и 100 % лимита и когда цель выполнена." }
+    }
+  },
+  "uk": {
+    "window": { "close": "Закрити в рядок меню" },
+    "settings": {
+      "musicHint": "Що грає у Spotify, Apple Music, браузерах і плеєрах (через «Зараз грає» в macOS)",
+      "notificationsHint": "Сповіщення macOS при 80% і 100% ліміту та при виконанні цілі",
+      "autostart": "Запускати під час входу в macOS",
+      "autostartHint": "Стартує в рядку меню, щоб рахувати час від самого входу",
+      "autostartDev": "Зараз запущено збірку для розробки — під час входу в macOS стартуватиме саме вона",
+      "autostartNotSaved": "macOS не зберегла налаштування"
+    },
+    "detail": { "backgroundHint": "Рахувати час, поки застосунок запущений, навіть якщо вікно не на передньому плані (наприклад, музика у фоні). Не входить до екранного часу" },
+    "music": { "emptyHint": "Увімкніть трек у Spotify, Apple Music, браузері чи іншому плеєрі: усе, що видно в «Зараз грає» в macOS, потрапить сюди. Трек зараховується після 30 секунд." },
+    "empty": {
+      "track": { "run": "Вікно можна закрити: програма залишиться в рядку меню й рахуватиме далі. Щоб не запускати її вручну, увімкніть автозапуск." },
+      "music": { "text": "Підійде будь-який плеєр, який видно в «Зараз грає» в macOS." },
+      "goals": { "time": "Наприклад, 1,5 години на день у будні. macOS попередить при 80 % і 100 % ліміту та коли ціль виконано." }
+    }
+  },
+  "en": {
+    "window": { "close": "Close to menu bar" },
+    "settings": {
+      "musicHint": "What plays in Spotify, Apple Music, browsers and players (via macOS Now Playing)",
+      "notificationsHint": "A macOS notification at 80% and 100% of a limit and when a goal is reached",
+      "autostart": "Start at login",
+      "autostartHint": "Starts in the menu bar so time is counted from sign-in",
+      "autostartDev": "This is a development build — it is what will start when you sign in to macOS",
+      "autostartNotSaved": "macOS did not keep the setting"
+    },
+    "detail": { "backgroundHint": "Count time while the app is running, even when its window is not in front (e.g. music in the background). Not part of screen time" },
+    "music": { "emptyHint": "Play a track in Spotify, Apple Music, a browser or another player: anything shown in macOS Now Playing ends up here. A track counts after 30 seconds." },
+    "empty": {
+      "track": { "run": "You can close the window: the app stays in the menu bar and keeps counting. Turn on autostart so you never have to launch it yourself." },
+      "music": { "text": "Any player that shows up in macOS Now Playing will do." },
+      "goals": { "time": "For example, 1.5 hours a day on weekdays. macOS notifies you at 80% and 100% of a limit and when a goal is reached." }
+    }
+  }
+}
