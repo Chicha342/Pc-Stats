@@ -68,6 +68,23 @@ fn exe_asset(r: &Release) -> Option<&Asset> {
     })
 }
 
+/// macOS releases are tagged "v1.2.3-mac" and published as pre-releases, so the
+/// Windows updater (`/releases/latest`) never sees them.
+#[cfg(any(target_os = "macos", test))]
+fn mac_asset(r: &Release) -> Option<&Asset> {
+    r.assets.iter().find(|a| a.name.to_lowercase().ends_with(".dmg"))
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn newest_mac(json: &str) -> Result<Option<Release>, String> {
+    let all: Vec<Release> = serde_json::from_str(json).map_err(|e| format!("unexpected answer from GitHub: {e}"))?;
+    Ok(all
+        .into_iter()
+        .filter(|r| !r.draft && r.tag_name.ends_with("-mac") && mac_asset(r).is_some())
+        .max_by_key(|r| parse_version(&r.tag_name)))
+}
+
+#[cfg(target_os = "windows")]
 fn with_com<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     // WinRT needs COM on this thread; commands run on pool threads.
     unsafe {
@@ -76,6 +93,7 @@ fn with_com<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     f()
 }
 
+#[cfg(target_os = "windows")]
 fn client() -> Result<windows::Web::Http::HttpClient, String> {
     use windows::core::HSTRING;
     let c = windows::Web::Http::HttpClient::new().map_err(|e| e.to_string())?;
@@ -86,14 +104,17 @@ fn client() -> Result<windows::Web::Http::HttpClient, String> {
     Ok(c)
 }
 
+#[cfg(target_os = "windows")]
 fn uri(url: &str) -> Result<windows::Foundation::Uri, String> {
     windows::Foundation::Uri::CreateUri(&windows::core::HSTRING::from(url)).map_err(|e| e.to_string())
 }
 
+#[cfg(target_os = "windows")]
 fn net_err(e: windows::core::Error) -> String {
     format!("no connection to GitHub ({})", e.message().trim())
 }
 
+#[cfg(target_os = "windows")]
 fn fetch_latest() -> Result<Release, String> {
     with_com(|| {
         let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
@@ -106,6 +127,7 @@ fn fetch_latest() -> Result<Release, String> {
     })
 }
 
+#[cfg(target_os = "windows")]
 pub fn check() -> Result<UpdateInfo, String> {
     let r = fetch_latest()?;
     let current = env!("CARGO_PKG_VERSION").to_string();
@@ -121,6 +143,7 @@ pub fn check() -> Result<UpdateInfo, String> {
     })
 }
 
+#[cfg(target_os = "windows")]
 fn sha256(data: &[u8]) -> Result<[u8; 32], String> {
     use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
     let mut out = [0u8; 32];
@@ -132,10 +155,12 @@ fn sha256(data: &[u8]) -> Result<[u8; 32], String> {
     }
 }
 
+#[cfg(target_os = "windows")]
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+#[cfg(target_os = "windows")]
 fn download(a: &Asset) -> Result<Vec<u8>, String> {
     if a.size > MAX_EXE {
         return Err("update file is too large".into());
@@ -162,12 +187,14 @@ fn download(a: &Asset) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+#[cfg(target_os = "windows")]
 fn sibling(exe: &Path, suffix: &str) -> PathBuf {
     let mut s = exe.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
 }
 
+#[cfg(target_os = "windows")]
 /// Swaps the running exe for `bytes`. A running exe can be renamed (not
 /// overwritten), so the old one becomes `<exe>.old` and is removed on the next start.
 fn replace_exe(exe: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -186,6 +213,7 @@ fn replace_exe(exe: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "windows")]
 /// Starts `exe` once this process (pid) has exited, so single-instance lets it in.
 fn relaunch_after_exit(exe: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
@@ -200,6 +228,7 @@ fn relaunch_after_exit(exe: &Path) -> Result<(), String> {
         .map_err(|e| format!("cannot restart: {e}"))
 }
 
+#[cfg(target_os = "windows")]
 /// Downloads the latest exe, swaps it in and schedules the restart.
 /// The caller exits the app afterwards.
 pub fn install() -> Result<String, String> {
@@ -212,12 +241,49 @@ pub fn install() -> Result<String, String> {
     Ok(r.tag_name.trim_start_matches(['v', 'V']).to_string())
 }
 
+#[cfg(target_os = "windows")]
 /// Removes the previous exe left by an update.
 pub fn cleanup_old() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(sibling(&exe, ".old"));
     }
 }
+
+/// macOS: the newest "-mac" release. HTTP goes through the system's curl.
+#[cfg(target_os = "macos")]
+pub fn check() -> Result<UpdateInfo, String> {
+    let ua = format!("PC-Stats/{}", env!("CARGO_PKG_VERSION"));
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=50");
+    let out = std::process::Command::new("/usr/bin/curl")
+        .args(["-fsSL", "--max-time", "30", "-A", &ua, "-H", "Accept: application/vnd.github+json", &url])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("no connection to GitHub ({})", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let Some(r) = newest_mac(&String::from_utf8_lossy(&out.stdout))? else {
+        return Ok(UpdateInfo { available: false, latest: current.clone(), current, url: RELEASES_PAGE.into(), published_at: None, size: None });
+    };
+    let latest = r.tag_name.trim_start_matches(['v', 'V']).trim_end_matches("-mac").to_string();
+    Ok(UpdateInfo {
+        available: is_newer(&latest, &current),
+        size: mac_asset(&r).map(|a| a.size),
+        url: r.html_url.clone(),
+        published_at: r.published_at.clone(),
+        latest,
+        current,
+    })
+}
+
+/// The app is not replaced on macOS: the UI opens the release page instead.
+#[cfg(target_os = "macos")]
+pub fn install() -> Result<String, String> {
+    Err("download the new version from the release page".into())
+}
+
+#[cfg(target_os = "macos")]
+pub fn cleanup_old() {}
 
 #[cfg(test)]
 mod tests {
@@ -248,8 +314,30 @@ mod tests {
         assert_eq!(exe_asset(&r).unwrap().name, "PC-Stats-1.0.0.exe");
     }
 
+    #[cfg(target_os = "windows")]
     #[test]
     fn hashes_sha256() {
         assert_eq!(hex(&sha256(b"abc").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+}
+
+#[cfg(test)]
+mod mac_tests {
+    use super::*;
+
+    #[test]
+    fn newest_mac_release_with_a_dmg() {
+        let rel = |tag: &str, draft: bool, asset: &str| {
+            format!(r#"{{"tag_name":"{tag}","html_url":"u","draft":{draft},"prerelease":true,"assets":[{{"name":"{asset}","size":5,"browser_download_url":"d"}}]}}"#)
+        };
+        let json = format!("[{},{},{},{},{}]",
+            rel("v1.6.0", false, "PC-Stats-1.6.0.exe"),
+            rel("v1.9.0-mac", true, "a.dmg"),
+            rel("v1.5.1-mac", false, "a.dmg"),
+            rel("v1.5.10-mac", false, "b.dmg"),
+            rel("v1.8.0-mac", false, "notes.md"));
+        assert_eq!(newest_mac(&json).unwrap().unwrap().tag_name, "v1.5.10-mac");
+        assert!(newest_mac("[]").unwrap().is_none());
+        assert!(newest_mac("<html>").is_err());
     }
 }

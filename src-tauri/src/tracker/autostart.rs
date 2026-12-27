@@ -1,5 +1,29 @@
-//! Start with Windows: a value under HKCU\Software\Microsoft\Windows\CurrentVersion\Run.
+//! Start at sign-in: a registry `Run` value on Windows, a LaunchAgent on macOS.
 //! The app starts with `--hidden`, i.e. straight into the tray.
+
+#[cfg(any(target_os = "macos", test))]
+/// The LaunchAgent that starts the app at sign-in on macOS.
+pub fn launch_agent_plist(exe: &str) -> String {
+    let exe = exe.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>app.pcstats.desktop</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{exe}</string>
+        <string>--hidden</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+"#
+    )
+}
 
 #[cfg(target_os = "windows")]
 mod imp {
@@ -74,15 +98,41 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 mod imp {
-    pub fn command() -> anyhow::Result<String> {
-        Ok(String::new())
+    use anyhow::{Context, Result};
+    use std::path::PathBuf;
+
+    fn file() -> Result<PathBuf> {
+        let home = std::env::var_os("HOME").context("no home folder")?;
+        Ok(PathBuf::from(home).join("Library/LaunchAgents/app.pcstats.desktop.plist"))
     }
-    pub fn registered() -> anyhow::Result<Option<String>> {
-        Ok(None)
+
+    /// The whole agent file, so that a moved app is noticed.
+    pub fn command() -> Result<String> {
+        Ok(super::launch_agent_plist(&std::env::current_exe()?.to_string_lossy()))
     }
-    pub fn set(_: bool) -> anyhow::Result<()> {
+
+    pub fn registered() -> Result<Option<String>> {
+        match std::fs::read_to_string(file()?) {
+            Ok(s) => Ok(Some(s)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    pub fn set(enabled: bool) -> Result<()> {
+        let file = file()?;
+        if enabled {
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(&file, command()?)?;
+        } else if let Err(e) = std::fs::remove_file(&file) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                return Err(e.into());
+            }
+        }
         Ok(())
     }
 }
@@ -114,5 +164,17 @@ mod tests {
     fn command_has_hidden_flag() {
         let c = super::command().unwrap();
         assert!(c.starts_with('"') && c.ends_with("\" --hidden"), "{c}");
+    }
+}
+
+#[cfg(test)]
+mod plist_tests {
+    #[test]
+    fn launch_agent_starts_hidden_and_escapes_the_path() {
+        let p = super::launch_agent_plist("/Users/a/R&D <x>/PC Stats.app/Contents/MacOS/pc-stats");
+        assert!(p.contains("<string>/Users/a/R&amp;D &lt;x&gt;/PC Stats.app/Contents/MacOS/pc-stats</string>"));
+        assert!(p.contains("<string>--hidden</string>"));
+        assert!(p.contains("<key>RunAtLoad</key>"));
+        assert!(p.contains("<string>app.pcstats.desktop</string>"));
     }
 }

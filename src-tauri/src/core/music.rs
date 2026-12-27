@@ -177,6 +177,10 @@ pub fn source_name(aumid: &str) -> String {
         ("spotify", "Spotify"),
         ("chrome", "Google Chrome"),
         ("msedge", "Microsoft Edge"),
+        ("edgemac", "Microsoft Edge"),
+        ("com.apple.safari", "Safari"),
+        ("com.apple.music", "Apple Music"),
+        ("thebrowser", "Arc"),
         ("firefox", "Firefox"),
         ("308046b0af4a39cb", "Firefox"),
         ("opera", "Opera"),
@@ -205,10 +209,10 @@ pub fn source_name(aumid: &str) -> String {
 }
 
 /// Desktop players and music services that only play music.
-const MUSIC_APPS: [&str; 24] = [
+const MUSIC_APPS: [&str; 25] = [
     "spotify", "aimp", "foobar2000", "musicbee", "winamp", "itunes", "applemusic", "deezer", "tidal",
     "yandex.music", "yandexmusic", "ru.yandex.desktop.music", "amazonmusic", "zunemusic", "mediamonkey",
-    "dopamine", "clementine", "strawberry", "audacious", "soundcloud", "youtube-music", "youtubemusic", "cider", "vk.music",
+    "dopamine", "clementine", "strawberry", "audacious", "soundcloud", "youtube-music", "youtubemusic", "cider", "vk.music", "com.apple.music",
 ];
 
 /// Sites whose sound is music (matched as the host or a subdomain of it).
@@ -250,7 +254,7 @@ pub fn counts_as_music(source: &str, artist: &str, album: &str, music_site_playi
 
 pub fn is_browser_source(aumid: &str) -> bool {
     let a = aumid.to_ascii_lowercase();
-    ["chrome", "msedge", "firefox", "308046b0af4a39cb", "opera", "yandex", "brave", "vivaldi", "browser"]
+    ["chrome", "msedge", "edgemac", "safari", "firefox", "308046b0af4a39cb", "opera", "yandex", "brave", "vivaldi", "browser"]
         .iter()
         .any(|k| a.contains(k))
 }
@@ -356,5 +360,20 @@ mod tests {
         assert_eq!(source_name("C:\\Apps\\Strawberry.exe"), "Strawberry");
         assert!(is_browser_source("Chrome"));
         assert!(!is_browser_source("Spotify.exe"));
+    }
+}
+
+#[cfg(test)]
+mod mac_tests {
+    use super::*;
+
+    #[test]
+    fn mac_bundle_ids() {
+        assert!(counts_as_music("com.apple.Music", "A", "", false));
+        assert_eq!(source_name("com.apple.Music"), "Apple Music");
+        assert!(is_browser_source("com.apple.Safari") && is_browser_source("com.microsoft.edgemac"));
+        assert_eq!(source_name("com.apple.Safari"), "Safari");
+        assert_eq!(source_name("com.microsoft.edgemac"), "Microsoft Edge");
+        assert!(!counts_as_music("com.apple.podcasts", "A", "B", true));
     }
 }

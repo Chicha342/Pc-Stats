@@ -33,6 +33,10 @@ impl Media {
         s.GetPlaybackInfo().and_then(|p| p.PlaybackStatus()).is_ok_and(|st| st == Status::Playing)
     }
 
+    pub fn alive(&self) -> bool {
+        true
+    }
+
     /// The session to track: a playing one (the system's current first),
     /// otherwise the current one even if paused.
     pub fn sample(&self, allow_browsers: bool, music_site_playing: bool) -> Option<Sample> {

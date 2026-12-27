@@ -1,11 +1,12 @@
 //! Scans installed game libraries (Steam, Epic, GOG) into folder rules.
 
-#![cfg(target_os = "windows")]
-
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "windows")]
 use windows::core::{PCWSTR, PWSTR};
+#[cfg(target_os = "windows")]
 use windows::Win32::Foundation::ERROR_SUCCESS;
+#[cfg(target_os = "windows")]
 use windows::Win32::System::Registry::{
     RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ,
     RRF_RT_REG_SZ,
@@ -13,10 +14,12 @@ use windows::Win32::System::Registry::{
 
 use crate::core::games::{acf_game, clean_store_name, normalize_dir, steam_library_paths, steam_non_game, Library, SOURCE_EXCLUDE};
 
+#[cfg(target_os = "windows")]
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+#[cfg(target_os = "windows")]
 fn reg_string(root: HKEY, subkey: &str, value: &str) -> Option<String> {
     let (k, v) = (wide(subkey), wide(value));
     let mut buf = vec![0u16; 1024];
@@ -41,6 +44,7 @@ fn reg_string(root: HKEY, subkey: &str, value: &str) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
+#[cfg(target_os = "windows")]
 fn reg_subkeys(root: HKEY, subkey: &str) -> Vec<String> {
     let mut out = Vec::new();
     let k = wide(subkey);
@@ -63,13 +67,27 @@ fn reg_subkeys(root: HKEY, subkey: &str) -> Vec<String> {
     out
 }
 
-fn steam(libs: &mut Vec<Library>) {
+#[cfg(target_os = "windows")]
+fn steam_root() -> Option<PathBuf> {
     let root = reg_string(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath")
         .or_else(|| reg_string(HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"));
-    let Some(root) = root else { return };
-    let root = PathBuf::from(root.replace('/', "\\"));
+    root.map(|r| PathBuf::from(r.replace('/', "\\")))
+}
+
+#[cfg(target_os = "macos")]
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
+}
+
+#[cfg(target_os = "macos")]
+fn steam_root() -> Option<PathBuf> {
+    home().map(|h| h.join("Library/Application Support/Steam"))
+}
+
+fn steam(libs: &mut Vec<Library>, root: &Path) {
+    let root = root.to_path_buf();
     let mut paths = vec![root.clone()];
-    if let Ok(vdf) = std::fs::read_to_string(root.join(r"steamapps\libraryfolders.vdf")) {
+    if let Ok(vdf) = std::fs::read_to_string(root.join("steamapps").join("libraryfolders.vdf")) {
         paths.extend(steam_library_paths(&vdf).into_iter().map(PathBuf::from));
     }
     paths.sort();
@@ -99,8 +117,18 @@ fn steam(libs: &mut Vec<Library>) {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn epic_manifests() -> Option<PathBuf> {
+    Some(PathBuf::from(r"C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests"))
+}
+
+#[cfg(target_os = "macos")]
+fn epic_manifests() -> Option<PathBuf> {
+    home().map(|h| h.join("Library/Application Support/Epic/EpicGamesLauncher/Data/Manifests"))
+}
+
 fn epic(libs: &mut Vec<Library>) {
-    let dir = Path::new(r"C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests");
+    let Some(dir) = epic_manifests() else { return };
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         if e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("item")) {
@@ -119,6 +147,25 @@ fn epic(libs: &mut Vec<Library>) {
     }
 }
 
+/// GOG games on macOS are apps with a `goggame-<id>.info` among their resources.
+#[cfg(target_os = "macos")]
+fn gog(libs: &mut Vec<Library>) {
+    let Ok(rd) = std::fs::read_dir("/Applications") else { return };
+    for app in rd.flatten().map(|e| e.path()) {
+        let is_gog = std::fs::read_dir(app.join("Contents/Resources")).is_ok_and(|files| {
+            files.flatten().any(|f| f.file_name().to_string_lossy().starts_with("goggame-"))
+        });
+        if is_gog {
+            libs.push(Library {
+                root: normalize_dir(&app.to_string_lossy()),
+                source: "gog",
+                name: app.file_stem().map(|n| n.to_string_lossy().into_owned()),
+            });
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
 fn gog(libs: &mut Vec<Library>) {
     const KEY: &str = r"SOFTWARE\WOW6432Node\GOG.com\Games";
     for id in reg_subkeys(HKEY_LOCAL_MACHINE, KEY) {
@@ -136,7 +183,9 @@ fn gog(libs: &mut Vec<Library>) {
 /// All known game folders on this PC. Takes a few milliseconds.
 pub fn scan_libraries() -> Vec<Library> {
     let mut libs = Vec::new();
-    steam(&mut libs);
+    if let Some(root) = steam_root() {
+        steam(&mut libs, &root);
+    }
     epic(&mut libs);
     gog(&mut libs);
     libs.sort_by(|a, b| a.root.cmp(&b.root));
@@ -146,6 +195,17 @@ pub fn scan_libraries() -> Vec<Library> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reads_a_steam_library_from_disk() {
+        let root = std::env::temp_dir().join(format!("pcstats-steam-{}", std::process::id()));
+        let apps = root.join("steamapps");
+        std::fs::create_dir_all(apps.join("common").join("Celeste")).unwrap();
+        std::fs::write(apps.join("appmanifest_1.acf"), "\"AppState\" { \"name\" \"Celeste\" \"installdir\" \"Celeste\" }").unwrap();
+        let mut libs = Vec::new();
+        super::steam(&mut libs, &root);
+        assert!(libs.iter().any(|l| l.name.as_deref() == Some("Celeste") && l.root.ends_with("common\\celeste\\")), "{libs:?}");
+    }
+
     /// Prints what this PC's scan finds. Run: cargo test scan_this_pc -- --ignored --nocapture
     #[test]
     #[ignore]

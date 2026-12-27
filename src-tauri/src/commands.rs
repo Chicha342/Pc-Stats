@@ -279,6 +279,19 @@ pub fn write_extension(dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Explorer on Windows, Finder / the default browser on macOS.
+const OPENER: &str = if cfg!(target_os = "macos") { "open" } else { "explorer" };
+
+/// Show a folder with the file selected.
+fn reveal(path: &str) {
+    let mut c = std::process::Command::new(OPENER);
+    #[cfg(target_os = "macos")]
+    c.args(["-R", path]);
+    #[cfg(not(target_os = "macos"))]
+    c.arg(format!("/select,{path}"));
+    let _ = c.spawn();
+}
+
 /// Unpack the extension next to the database (refreshing it on every call, so app
 /// updates also update the extension) and open the folder to "Load unpacked" it.
 #[tauri::command]
@@ -286,7 +299,7 @@ pub fn open_extension_folder(state: State<'_, AppState>) -> CmdResult<String> {
     let dir = state.db_path.parent().ok_or_else(|| "no data dir".to_string())?.join("extension");
     write_extension(&dir).map_err(err)?;
     let shown = dir.to_string_lossy().to_string();
-    std::process::Command::new("explorer").arg(&shown).spawn().map_err(err)?;
+    std::process::Command::new(OPENER).arg(&shown).spawn().map_err(err)?;
     Ok(shown)
 }
 
@@ -337,7 +350,7 @@ pub async fn save_png(app: AppHandle, name: String, data: String) -> CmdResult<S
     let path = dir.join(format!("{}.png", if safe.is_empty() { "pc-stats".into() } else { safe }));
     std::fs::write(&path, bytes).map_err(err)?;
     let shown = path.to_string_lossy().to_string();
-    let _ = std::process::Command::new("explorer").arg(format!("/select,{shown}")).spawn();
+    reveal(&shown);
     Ok(shown)
 }
 
@@ -449,7 +462,7 @@ pub async fn export_csv(app: AppHandle, state: State<'_, AppState>) -> CmdResult
     let Some(dir) = picked(app.dialog().file().blocking_pick_folder())? else { return Ok(None) };
     let dir = dir.join(format!("PC Stats CSV {}", today_key()));
     state.read(|c, _| data::export_csv(c, &Local, &dir))?;
-    let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+    let _ = std::process::Command::new(OPENER).arg(&dir).spawn();
     Ok(Some(dir.to_string_lossy().into()))
 }
 
@@ -513,7 +526,7 @@ pub async fn backup_now(app: AppHandle, state: State<'_, AppState>, choose: bool
 #[tauri::command]
 pub fn open_backups_folder(state: State<'_, AppState>) -> CmdResult<()> {
     std::fs::create_dir_all(&state.backup_dir).map_err(err)?;
-    std::process::Command::new("explorer").arg(&state.backup_dir).spawn().map_err(err)?;
+    std::process::Command::new(OPENER).arg(&state.backup_dir).spawn().map_err(err)?;
     Ok(())
 }
 
@@ -661,5 +674,5 @@ pub async fn install_update(app: AppHandle) -> CmdResult<String> {
 #[tauri::command]
 pub fn open_release_page(url: Option<String>) -> CmdResult<()> {
     let url = url.filter(|u| u.starts_with(crate::update::RELEASES_PAGE)).unwrap_or_else(|| crate::update::RELEASES_PAGE.into());
-    std::process::Command::new("explorer").arg(url).spawn().map(|_| ()).map_err(err)
+    std::process::Command::new(OPENER).arg(url).spawn().map(|_| ()).map_err(err)
 }

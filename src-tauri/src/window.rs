@@ -4,6 +4,9 @@ pub const MAIN: &str = "main";
 
 /// Focus the main window, creating it from config if it was closed.
 pub fn show_main(app: &AppHandle) {
+    // macOS: an icon in the Dock while the window is open, only the menu bar otherwise.
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     if let Some(w) = app.get_webview_window(MAIN) {
         let _ = w.unminimize();
         let _ = w.show();
@@ -24,7 +27,7 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// Mica on Windows 11, Acrylic fallback on Windows 10.
+/// Mica on Windows 11, Acrylic fallback on Windows 10, vibrancy on macOS.
 /// Mica follows the window theme, which the UI sets via `setTheme`.
 fn apply_backdrop(w: &WebviewWindow) {
     #[cfg(target_os = "windows")]
@@ -34,6 +37,11 @@ fn apply_backdrop(w: &WebviewWindow) {
             let _ = apply_acrylic(w, Some((18, 18, 24, 110)));
         }
     }
-    #[cfg(not(target_os = "windows"))]
-    let _ = w;
+    #[cfg(target_os = "macos")]
+    {
+        use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial};
+        if let Err(e) = apply_vibrancy(w, NSVisualEffectMaterial::UnderWindowBackground, None, None) {
+            log::warn!("vibrancy: {e}");
+        }
+    }
 }

@@ -241,6 +241,9 @@ pub fn run() {
             app_icon::refresh(app.handle());
             if !std::env::args().any(|a| a == "--hidden") {
                 window::show_main(app.handle());
+            } else {
+                #[cfg(target_os = "macos")]
+                app.handle().set_activation_policy(tauri::ActivationPolicy::Accessory)?;
             }
             Ok(())
         })
@@ -251,6 +254,13 @@ pub fn run() {
         // Closing the last window must not quit: only an explicit
         // app.exit(code) (tray → Quit) carries an exit code.
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+        // macOS: the app was opened again (Finder, Dock) while it sits in the menu bar.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => window::show_main(app),
+        #[cfg(target_os = "macos")]
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == window::MAIN => {
+            let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        }
         RunEvent::Exit => {
             // Stop the tracker and let it flush the open session.
             app.state::<AppState>().shared.stop.store(true, Ordering::Relaxed);

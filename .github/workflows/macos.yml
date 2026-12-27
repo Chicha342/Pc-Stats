@@ -1,0 +1,93 @@
+name: macOS
+
+on:
+  push:
+    branches: [macos]
+    tags: ["v*-mac"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ADAPTER_COMMIT: 9e9dcbe4f05e322a35e818c256b3e960c3a74f28
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Rust targets
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Now-playing adapter
+        run: |
+          git clone -q https://github.com/ungive/mediaremote-adapter.git "$RUNNER_TEMP/mra"
+          git -C "$RUNNER_TEMP/mra" checkout -q "$ADAPTER_COMMIT"
+          cmake -S "$RUNNER_TEMP/mra" -B "$RUNNER_TEMP/mra/build" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake --build "$RUNNER_TEMP/mra/build" --config Release
+          mkdir -p src-tauri/macos/vendor
+          cp -R "$RUNNER_TEMP/mra/build/MediaRemoteAdapter.framework" src-tauri/macos/vendor/
+          cp "$RUNNER_TEMP/mra/bin/mediaremote-adapter.pl" src-tauri/macos/vendor/
+          cp "$RUNNER_TEMP/mra/LICENSE" src-tauri/macos/vendor/mediaremote-adapter-LICENSE.txt
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Universal app and dmg
+        run: npx tauri build --target universal-apple-darwin
+
+      - name: Smoke test (the app records what is in front)
+        run: |
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/PC Stats.app"
+          lipo -archs "$APP/Contents/MacOS/"*
+          codesign --verify --deep --strict "$APP" && echo "signature ok"
+          /usr/bin/perl "$APP/Contents/Resources/mediaremote-adapter.pl" "$PWD/$APP/Contents/Frameworks/MediaRemoteAdapter.framework" get --no-artwork
+          cat > "$RUNNER_TEMP/wiggle.swift" <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          for i in 0..<60 {
+              CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: 200 + i % 2 * 20, y: 200), mouseButton: .left)?.post(tap: .cghidEventTap)
+              Thread.sleep(forTimeInterval: 1)
+          }
+          SWIFT
+          open "$APP"
+          sleep 8
+          open -a TextEdit
+          swift "$RUNNER_TEMP/wiggle.swift"
+          screencapture -x "$RUNNER_TEMP/screen-textedit.png" || true
+          open "$APP"
+          sleep 8
+          screencapture -x "$RUNNER_TEMP/screen-app.png" || true
+          DB="$HOME/Library/Application Support/app.pcstats.desktop/pcstats.sqlite"
+          pgrep -fl "PC Stats" || { echo "the app is not running"; exit 1; }
+          sqlite3 -header "$DB" "SELECT a.display_name, a.exe_name, c.key AS category, a.icon IS NOT NULL AS icon, COUNT(*) AS sessions, SUM(s.end_ms - s.start_ms) / 1000 AS secs FROM sessions s JOIN apps a ON a.id = s.app_id LEFT JOIN categories c ON c.id = a.category_id GROUP BY a.id"
+          test "$(sqlite3 "$DB" "SELECT COUNT(*) FROM sessions s JOIN apps a ON a.id = s.app_id WHERE a.display_name = 'TextEdit'")" -gt 0
+          test -f "$HOME/Library/LaunchAgents/app.pcstats.desktop.plist"
+          pkill -f "PC Stats.app/Contents/MacOS" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pc-stats-mac
+          path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            ${{ runner.temp }}/screen-*.png
+
+      - name: Publish the pre-release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "PC-Stats-${VERSION}.dmg"
+          gh release create "$GITHUB_REF_NAME" "PC-Stats-${VERSION}.dmg" --prerelease --latest=false \
+            --title "PC Stats ${VERSION%-mac} (macOS)" --notes-file docs/release-mac.md

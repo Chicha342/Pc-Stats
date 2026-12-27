@@ -56,7 +56,7 @@ pub fn ensure_app(conn: &Connection, exe_path: &str, display_name: impl FnOnce()
         conn.execute("UPDATE apps SET exe_path = ?2, exe_name = ?3, last_seen = ?4 WHERE id = ?1", params![id, exe_path, exe_name, now])?;
         return Ok(id);
     }
-    let category_key = categories::guess(&exe_name);
+    let category_key = categories::guess_path(exe_path);
     conn.execute(
         "INSERT INTO apps (exe_path, exe_name, display_name, category_id, first_seen, last_seen)
          VALUES (?1, ?2, ?3, (SELECT id FROM categories WHERE key = ?4), ?5, ?5)",

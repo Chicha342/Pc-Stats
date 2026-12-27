@@ -6,3 +6,5 @@ pub mod sessionizer;
 pub mod sites;
 pub mod text;
 pub mod time;
+pub mod appid;
+pub mod nowplaying;

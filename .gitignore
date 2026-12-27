@@ -11,3 +11,4 @@ src-tauri/gen/schemas/
 *.tsbuildinfo
 .claude/
 /portable
+src-tauri/macos/vendor/

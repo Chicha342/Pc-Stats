@@ -34,9 +34,7 @@ pub fn normalize_dir(p: &str) -> String {
     s
 }
 
-fn exe_name(path: &str) -> String {
-    path.rsplit(['\\', '/']).next().unwrap_or(path).to_lowercase()
-}
+use super::appid::app_key;
 
 /// Launchers, browsers, players and system processes are never games,
 /// even if they live in a game folder or run fullscreen.
@@ -53,9 +51,15 @@ pub fn is_never_game(exe_path: &str) -> bool {
         "startmenuexperiencehost.exe", "powerpnt.exe", "teams.exe", "ms-teams.exe", "zoom.exe", "discord.exe",
         "nvidia app.exe", "nvidia overlay.exe", "unity.exe", "unity hub.exe", "blender.exe", "code.exe",
         "devenv.exe", "pc-stats.exe", "pc stats.exe",
+        // macOS: bundle names.
+        "steam", "steam_osx", "steam helper", "epic games launcher", "gog galaxy", "battle.net", "google chrome", "safari",
+        "firefox", "microsoft edge", "opera", "brave browser", "vivaldi", "arc", "yandex", "vlc", "iina", "quicktime player",
+        "tv", "music", "spotify", "obs", "finder", "keynote", "microsoft powerpoint", "microsoft teams", "zoom.us", "discord",
+        "unity", "unity hub", "blender", "visual studio code", "xcode", "pc stats",
     ];
-    let n = exe_name(exe_path);
-    NEVER.contains(&n.as_str()) || n.ends_with("launcher.exe") || n.contains("crashhandler") || n.contains("unins")
+    let n = app_key(exe_path);
+    let mac_launcher = exe_path.contains(".app/") && n.ends_with("launcher");
+    NEVER.contains(&n.as_str()) || mac_launcher || n.ends_with("launcher.exe") || n.contains("crashhandler") || n.contains("unins")
 }
 
 /// Popular games that don't come from a scanned library (own launchers, Xbox app, etc.).
@@ -110,8 +114,26 @@ pub fn known_game(exe_path: &str) -> Option<&'static str> {
         ("pathofexile_x64.exe", "Path of Exile"),
         ("pathofexile2.exe", "Path of Exile 2"),
         ("marvel-win64-shipping.exe", "Marvel Rivals"),
+        // macOS: bundle names.
+        ("dota 2", "Dota 2"),
+        ("counter-strike 2", "Counter-Strike 2"),
+        ("league of legends", "League of Legends"),
+        ("world of warcraft", "World of Warcraft"),
+        ("hearthstone", "Hearthstone"),
+        ("genshin impact", "Genshin Impact"),
+        ("roblox", "Roblox"),
+        ("robloxplayer", "Roblox"),
+        ("osu!", "osu!"),
+        ("baldur's gate 3", "Baldur's Gate 3"),
+        ("cyberpunk2077", "Cyberpunk 2077"),
+        ("stardew valley", "Stardew Valley"),
+        ("hollow knight", "Hollow Knight"),
+        ("hollow knight silksong", "Hollow Knight: Silksong"),
+        ("celeste", "Celeste"),
+        ("factorio", "Factorio"),
+        ("terraria", "Terraria"),
     ];
-    let n = exe_name(exe_path);
+    let n = app_key(exe_path);
     KNOWN.iter().find(|(e, _)| *e == n).map(|(_, name)| *name)
 }
 

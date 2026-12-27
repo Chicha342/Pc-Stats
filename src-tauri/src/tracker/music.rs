@@ -1,4 +1,4 @@
-//! Music thread: polls the media session every 2 s, counts plays (≥ 30 s)
+//! Music thread: polls the system's "now playing" every 2 s, counts plays (≥ 30 s)
 //! and stores them. Runs apart from the app tracker so slow WinRT calls
 //! never delay window sampling.
 
@@ -44,7 +44,6 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>, on_data: impl Fn() + Send + 
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
         let mut st = State { conn, listener: Listener::new(), writer: music::Writer::default() };
-        #[cfg(target_os = "windows")]
         let mut media: Option<super::media::Media> = None;
         let mut retry_at = 0i64;
 
@@ -53,7 +52,10 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>, on_data: impl Fn() + Send + 
             let settings = shared.settings.read().unwrap().clone();
             let enabled = settings.track_music && !settings.paused;
 
-            #[cfg(target_os = "windows")]
+            if media.as_ref().is_some_and(|m| !m.alive()) {
+                media = None;
+                retry_at = now + 60_000;
+            }
             let sample = if enabled {
                 if media.is_none() && now >= retry_at {
                     media = super::media::Media::new();
@@ -68,22 +70,15 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>, on_data: impl Fn() + Send + 
             } else {
                 None
             };
-            #[cfg(not(target_os = "windows"))]
-            let sample: Option<()> = None;
-
-            #[cfg(target_os = "windows")]
             let (obs, thumb) = match sample {
                 Some(s) => (Some(s.obs), s.thumb),
                 None => (None, None),
             };
-            #[cfg(not(target_os = "windows"))]
-            let (obs, thumb): (Option<crate::core::music::Observed>, Option<()>) = (sample.map(|_| unreachable!()), None);
 
             let events = if enabled { st.listener.feed(now, obs) } else { st.listener.stop(now) };
             match st.apply(events) {
                 Ok(true) => {
                     // A new play: grab the album art once per track.
-                    #[cfg(target_os = "windows")]
                     if let (Some((_, track)), Some(t)) = (st.writer.play, thumb.as_ref()) {
                         let missing: bool = st
                             .conn
@@ -98,8 +93,6 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>, on_data: impl Fn() + Send + 
                             }
                         }
                     }
-                    #[cfg(not(target_os = "windows"))]
-                    let _ = &thumb;
                     on_data();
                 }
                 Ok(false) => {}

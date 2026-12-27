@@ -4,11 +4,27 @@
 pub mod alerts;
 pub mod autostart;
 pub mod games;
+#[cfg(target_os = "windows")]
 pub mod icon;
+#[cfg(target_os = "macos")]
+#[path = "icon_mac.rs"]
+pub mod icon;
+#[cfg(target_os = "macos")]
+pub mod mac;
 #[cfg(target_os = "windows")]
 pub mod media;
+#[cfg(target_os = "macos")]
+#[path = "media_mac.rs"]
+pub mod media;
 pub mod music;
+#[cfg(target_os = "windows")]
 pub mod win;
+
+/// The system calls of the platform: both modules have the same functions.
+#[cfg(target_os = "macos")]
+pub use mac as sys;
+#[cfg(target_os = "windows")]
+pub use win as sys;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -141,19 +157,8 @@ impl Tracker {
         let running = if paused || self.bg_watch.is_empty() {
             Default::default()
         } else {
-            #[cfg(target_os = "windows")]
-            {
-                let names = self
-                    .bg_watch
-                    .values()
-                    .filter_map(|p| p.rsplit(['\\', '/']).next().map(str::to_string))
-                    .collect();
-                win::running_paths(&names)
-            }
-            #[cfg(not(target_os = "windows"))]
-            {
-                std::collections::HashSet::<String>::new()
-            }
+            let names = self.bg_watch.values().filter_map(|p| p.rsplit(['\\', '/']).next().map(str::to_string)).collect();
+            sys::running_paths(&names)
         };
         for (&id, path) in &self.bg_watch {
             if !running.contains(path) {
@@ -205,16 +210,7 @@ impl Tracker {
         let id = store::ensure_app(
             &self.conn,
             exe_path,
-            || {
-                #[cfg(target_os = "windows")]
-                {
-                    win::file_description(exe_path).unwrap_or_else(|| win::exe_stem_name(exe_path))
-                }
-                #[cfg(not(target_os = "windows"))]
-                {
-                    exe_path.to_string()
-                }
-            },
+            || sys::file_description(exe_path).unwrap_or_else(|| sys::exe_stem_name(exe_path)),
             now,
         )?;
         self.apps.insert(key, (id, false));
@@ -232,10 +228,7 @@ impl Tracker {
     }
 
     fn rescan_games(&mut self) -> Result<()> {
-        #[cfg(target_os = "windows")]
-        {
-            self.libs = games::scan_libraries();
-        }
+        self.libs = games::scan_libraries();
         for (id, path) in store::unclassified_apps(&self.conn)? {
             self.classify(id, &path)?;
         }
@@ -274,10 +267,7 @@ impl Tracker {
     /// Extract a few missing icons per call (cheap, keeps ticks short).
     fn extract_icons(&mut self) -> Result<()> {
         for (id, path) in store::apps_missing_icon(&self.conn, 3)? {
-            #[cfg(target_os = "windows")]
             let png = icon::icon_png(&path, 64);
-            #[cfg(not(target_os = "windows"))]
-            let png: Option<Vec<u8>> = { let _ = &path; None };
             store::set_icon(&self.conn, id, png.as_deref())?;
         }
         Ok(())
@@ -311,10 +301,7 @@ impl Tracker {
         }
         self.last_tick = now;
 
-        #[cfg(target_os = "windows")]
-        let (locked, fg, idle, fullscreen) = (win::is_locked(), win::foreground(), win::idle_ms(), win::fullscreen_busy());
-        #[cfg(not(target_os = "windows"))]
-        let (locked, fg, idle, fullscreen): (bool, Option<win::Foreground>, i64, bool) = (false, None, 0, false);
+        let (locked, fg, idle, fullscreen) = (sys::is_locked(), sys::foreground(), sys::idle_ms(), sys::fullscreen_busy());
 
         if locked != self.was_locked {
             store::log_event(&self.conn, now, if locked { "lock" } else { "unlock" })?;
@@ -386,8 +373,11 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>) -> Result<JoinHandle<()>> {
     }
     let now = Utc::now().timestamp_millis();
     store::log_event(&conn, now, "start")?;
-    #[cfg(target_os = "windows")]
-    store::log_boot_once(&conn, win::boot_time_ms(now))?;
+    store::log_boot_once(&conn, sys::boot_time_ms(now))?;
+    #[cfg(target_os = "macos")]
+    if shared.settings.read().unwrap().track_titles {
+        mac::request_accessibility();
+    }
 
     let mut t = Tracker {
         conn,
@@ -396,10 +386,7 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>) -> Result<JoinHandle<()>> {
         apps: HashMap::new(),
         open_id: None,
         last_checkpoint: 0,
-        #[cfg(target_os = "windows")]
-        was_locked: win::is_locked(),
-        #[cfg(not(target_os = "windows"))]
-        was_locked: false,
+        was_locked: sys::is_locked(),
         last_tick: 0,
         ticks: 0,
         libs: Vec::new(),
