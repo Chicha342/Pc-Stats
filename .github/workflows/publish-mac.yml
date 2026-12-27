@@ -1,0 +1,33 @@
+name: Publish macOS pre-release
+
+# Publishes the dmg of an already verified build of the tagged commit, without a macOS runner.
+on:
+  push:
+    branches: [macos]
+    paths: [.github/workflows/publish-mac.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  TAG: v1.5.1-mac
+  RUN_ID: "52133883429"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq 'select(.conclusion == "success") | .head_sha')
+          test "$built" = "$(git rev-list -n 1 "$TAG")"
+          gh run download "$RUN_ID" -n pc-stats-mac -D "$RUNNER_TEMP/build"
+          cp "$(find "$RUNNER_TEMP/build" -name '*.dmg')" "PC-Stats-${TAG#v}.dmg"
+          ls -l PC-Stats-*.dmg
+          gh release create "$TAG" "PC-Stats-${TAG#v}.dmg" --verify-tag --prerelease --latest=false \
+            --title "PC Stats 1.5.1 (macOS)" --notes-file docs/release-mac.md
