@@ -79,6 +79,10 @@ fn ax_attribute(element: &CFType, name: &str) -> Option<CFType> {
 }
 
 fn focused_window(pid: i32) -> Option<CFType> {
+    // Asking ourselves would run AppKit accessibility code off the main thread.
+    if pid as u32 == std::process::id() {
+        return None;
+    }
     let app = unsafe { AXUIElementCreateApplication(pid) };
     if app.is_null() {
         return None;

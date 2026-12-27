@@ -375,7 +375,8 @@ pub fn spawn(db_path: PathBuf, shared: Arc<Shared>) -> Result<JoinHandle<()>> {
     store::log_event(&conn, now, "start")?;
     store::log_boot_once(&conn, sys::boot_time_ms(now))?;
     #[cfg(target_os = "macos")]
-    if shared.settings.read().unwrap().track_titles {
+    // Once: someone who declined must not see the system dialog at every sign-in.
+    if shared.settings.read().unwrap().track_titles && conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('ax_prompted', '1')", [])? == 1 {
         mac::request_accessibility();
     }
 

@@ -19,6 +19,9 @@ pub fn launch_agent_plist(exe: &str) -> String {
     </array>
     <key>RunAtLoad</key>
     <true/>
+    <!-- A restart (restore from backup) starts the new copy from this one: keep it alive. -->
+    <key>AbandonProcessGroup</key>
+    <true/>
 </dict>
 </plist>
 "#
@@ -175,6 +178,7 @@ mod plist_tests {
         assert!(p.contains("<string>/Users/a/R&amp;D &lt;x&gt;/PC Stats.app/Contents/MacOS/pc-stats</string>"));
         assert!(p.contains("<string>--hidden</string>"));
         assert!(p.contains("<key>RunAtLoad</key>"));
+        assert!(p.contains("<key>AbandonProcessGroup</key>"));
         assert!(p.contains("<string>app.pcstats.desktop</string>"));
     }
 }
