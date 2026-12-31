@@ -7,7 +7,7 @@ rust-version = "1.80"
 
 [lib]
 name = "pc_stats_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -36,6 +36,13 @@ windows = { version = "0.61.3", features = ["Win32_Foundation", "Win32_UI_Window
 objc2 = "0.6"
 core-foundation = "0.10"
 libc = "0.2"
+
+# Keep target/ small: line numbers for our code, no debug info for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 [profile.release]
 codegen-units = 1
